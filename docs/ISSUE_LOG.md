@@ -22,6 +22,27 @@
 - 사이트 리뷰 보고서: [../site_review_report_v2.md](../site_review_report_v2.md)
 - ESLint 유실 조사: [../eslint_final_investigation_report.md](../eslint_final_investigation_report.md)
 
+## 2026-12-02 g_state 쿠키 403, 간헐 502, 원데이 로고 404
+
+- 상태: 운영 반영·검증 완료 (2026-12-03 KST)
+- 현상:
+  - 모바일에서 조명 시뮬레이터 구글 로그인을 쓴 뒤 swingenjoy.com 전체가 `Forbidden` 또는 흰 화면으로 열렸다.
+  - 사이트 전반에서 가끔 HTTP 502가 발생했다(로그상 36건).
+  - 원데이 모집 링크 1건의 로고가 2026-11-14부터 404였다.
+- 원인:
+  - Google Identity Services가 도메인 전체에 JSON 형식 `g_state` 쿠키를 저장한다. CRS 2.2.9 규칙 981172가 따옴표·중괄호를 SQL 특수문자로 세어 그 쿠키를 가진 브라우저의 모든 요청을 차단했다.
+  - Node 기본 keep-alive(5초)가 먼저 끊은 연결을 Apache 프록시가 재사용해 `Connection reset by peer`가 났다.
+  - `safeSegment()`가 한글만 있는 파일명(예: `스온캠.jpg`)을 `.jpg`로 줄여 점으로 시작하는 숨김 파일을 만들었고, 정적 서버가 이를 제공하지 않았다.
+- 해결:
+  - ModSecurity 예외 1002104: `REQUEST_COOKIES:g_state`만 SQL injection 태그 규칙에서 제외한다. 다른 쿠키와 요청 부분은 계속 검사한다. 운영에만 있던 1002102/1002103 UUID 예외도 저장소 파일에 맞췄다.
+  - 운영 vhost `swingenjoy-http-le-ssl.conf`의 `ProxyPass /`에 `ttl=3`을 지정해 유휴 연결을 Node보다 먼저 닫는다(서버 설정, 저장소 미관리).
+  - `safeSegment()`가 앞뒤의 점도 제거한다. 기존 손상 행은 `scripts/repair-2026-12-02-oneday-logo-dotfile.mjs --apply`로 파일을 `logo-...` 이름으로 복사하고 로고 필드를 갱신했다(원본 행 백업: 운영 `backups/`).
+- 검증:
+  - 일반 방문자와 `g_state` 쿠키 보유 상태 모두에서 홈·캘린더·게시판·원데이·조명 시뮬레이터·리듬앤조이 페이지가 모바일 크기로 정상 표시되고 실패 요청 0건.
+  - 5.2초 간격 14회 요청이 모두 HTTP 200.
+  - 수정 로고 URL HTTP 200, 복구 스크립트 재실행 시 대상 0건.
+- 관련 커밋: pending
+
 ## 2026-08-11 오늘 일정·신규 등록 혼합 및 알림 클릭 403
 
 - 상태: 운영 배포·검증 완료 (2026-08-11 09:34 KST)
