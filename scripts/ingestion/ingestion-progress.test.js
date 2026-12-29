@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { automaticSocialCollectionEnabled, isAutomaticCollectionActivityEnabled } from './collection-registry.mjs';
+import { automaticSocialCollectionEnabled, isAutomaticCollectionActivityEnabled, findSourceById } from './collection-registry.mjs';
+import { isNaverAdministrativeNoticeText, naverScheduleOverviewPriority, readNaverArticleListDocument } from './benefit-search-utils.mjs';
+import { normalizeSourceUrl } from './candidate-utils.mjs';
 import { stripRepeatedDjContext, stripNaverCafeMemberPrefix, filterDeadlineOnlyEventDates, prepareCandidate, buildCafe24Payload, toMapSafeVenueName, extractExplicitClosureDates, resolveSourceVenueEvidence } from './candidate-utils.mjs';
 import {
   buildIngestionProgressState, completedDocumentKeys, ingestionItemKey,
@@ -81,6 +83,38 @@ it('applies the existing article-date boundary to AI without trusting a fabricat
   expect(h.extractDates('9월 25일, 27일')).toEqual(['2026-09-25', '2026-09-27']);
 });
 
+it('reaches dated socials before stale sticky posts while reserving a monthly notice and respecting lesson boards', async () => {
+  const source = findSourceById('swingtown-cafe');
+  const posts = [
+    ['2027년 1/2월 정규 강습 신청 및 안내', true],
+    ['14회 졸업 파티 안내', true],
+    ['11/12월 정규 강습 신청 및 일정', true],
+    ['[토봉]2027.01.02. 스윙타운 소셜 휴무'],
+    ['[화봉]2026.12.29. 스윙타운 DJ 후안'],
+    ['[파티]2026.12.26. 스윙타운 DJ 메이저'],
+    ['[토봉]2027.01.09. 소셜 DJ 나리'],
+  ].map(([title, isNotice], index) => ({
+    title, rowText: title + ' 2026.12.29', isNotice: !!isNotice, index,
+    href: 'https://cafe.naver.com/f-e/cafes/10342583/articles/' + index + '?menuid=264',
+  }));
+  const page = { getByRole: () => ({ count: async () => 0 }), waitForFunction: async () => {}, evaluate: async () => posts };
+  const h = nativeContext({ today: '2026-12-29', exceptionBacktest: false, exceptionLookbackDays: 180, maxFutureDays: 90,
+    getYearForMonth: month => month < 11 ? 2027 : 2026, naverSourcePostLimit: 3, traceSourceIds: new Set(),
+    completedItems: {}, normalizeSourceUrl, graduationEventPattern: /졸업\s*파티/, closureEventPattern: /휴무/,
+    readNaverArticleListDocument, isNaverAdministrativeNoticeText, naverScheduleOverviewPriority, safeGoto: async () => {} });
+  vm.runInContext(functions(['isoDate', 'extractDates', 'unique', 'compactText', 'collectNaverArticleLinks', 'resolveSourceScanLimit']), h);
+  const scan = async board => (await h.collectNaverArticleLinks(page, board))
+    .slice(0, h.resolveSourceScanLimit(board, posts.length)).map(row => row.index);
+  expect(await scan(source)).toEqual([4, 3, 2]);
+  h.completedItems[source.id] = [ingestionItemKey('document', normalizeSourceUrl(posts[3].href), 'old')];
+  expect(await scan(source)).toEqual([4, 6, 2]);
+  const lessonBoard = { ...source, allowedActivityTypes: ['class'] };
+  const lessons = await scan(lessonBoard);
+  h.automaticSocialCollectionEnabled = false;
+  expect(await scan(lessonBoard)).toEqual(lessons);
+  expect(await scan(source)).toEqual([2, 1, 0]);
+});
+
 it('resolves grouped weekly closures from publication evidence without treating a week number as a past day', () => {
   const h = nativeContext({ today: '2026-09-25', maxFutureDays: 180, exceptionBacktest: false, exceptionLookbackDays: 180,
     Buffer, compactText: value => String(value).replace(/\s+/g, ' ').trim(), unique: values => [...new Set(values)],
@@ -98,6 +132,52 @@ it('resolves grouped weekly closures from publication evidence without treating 
   expect(h.buildExceptionBacktestCandidates(notice).map(row => row.structured_data.date).filter(Boolean)).toEqual(['2026-09-25']);
   h.exceptionBacktest = false; h.today = '2026-09-28';
   expect(h.buildExceptionBacktestCandidates(notice).filter(row => row.structured_data.date)).toEqual([]);
+  h.today = '2026-12-29';
+  const closure = '2027.01.02. 스윙타운 소셜 휴무';
+  expect(h.buildExceptionBacktestCandidates({ ...notice, title: closure, cleanText: closure, publishedAt: '2026-12-28' })
+    .map(row => row.structured_data.date)).toEqual(['2027-01-02']);
+});
+
+it('accepts a text-only official closure only for its own unresolved generated occurrence', async () => {
+  const source = findSourceById('swingtown-cafe');
+  const date = '2027-01-02';
+  const generated = { id: 'regular-social:swingtown-sat:' + date, automation: { source_id: source.id },
+    location: source.venue, date, dj_name: '미정', category: 'social' };
+  const article = { title: '2027.01.02. 스윙타운 소셜 휴무', text: '소셜 없음', images: [],
+    socialBoard: '소셜 DJ (화/토)', publishedAt: '2026.12.28.' };
+  const link = { href: 'https://cafe.naver.com/f-e/cafes/10342583/articles/157291' };
+  const h = harness();
+  let data;
+  const frame = { name: () => 'cafe_main', waitForFunction: async () => {},
+    evaluate: async fn => fn === h.readNaverArticleDocument ? data : undefined };
+  const page = { frames: () => [frame], waitForTimeout: async () => {} };
+  const read = (changes = {}) => { data = { ...article, ...changes }; return h.scrapeNaverArticle(page, link, source); };
+  Object.assign(h, { today: '2026-12-29', maxFutureDays: 180, exceptionLookbackDays: 180, exceptionBacktest: false,
+    Buffer, getYearForMonth: () => 2027, inferDjs: () => [], inferVenueDetails: () => ({ venue: source.venue }),
+    safeGoto: async () => {}, postTimeoutMs: 100, waitForNaverArticleFrame: async () => frame, readNaverArticleDocument: () => {},
+    selectSourceOrderedPosterUrls: () => [], pickPosterImage: () => '', stripNaverCafeChrome: value => value,
+    selectClassNoticeEvidenceText: value => value, selectSourceEvidenceText: value => value, isClassLikeEventHeadline: () => false,
+    traceSourceIds: new Set(), getExcludedSourceReason: () => '', getBlockedKeywordReason: () => '',
+    recordExpectedAutomaticSocials: () => {}, extractSocialScheduleItems: () => [],
+    extractExplicitClosureDates, closureEventPattern: /휴무/, graduationEventPattern: /졸업공연/,
+    loadPublicEventsForDates: vi.fn(async () => [generated]), findUnresolvedTodaySocialSources });
+  vm.runInContext(functions(['scrapeNaverArticle', 'compactText', 'extractCandidatesFromText', 'isoDate', 'extractDates',
+    'relativeWeekdayDate', 'nearestExplicitDateBefore', 'exceptionDates', 'exceptionEvidence', 'buildExceptionBacktestCandidates']), h);
+  for (const changes of [{ socialBoard: '' }, { text: '소셜 없음. 강습 정상 운영' }, { text: 'DJ 후안' },
+    { images: [{ src: '/low-quality.jpg' }] }, { title: article.title + ' / 1.9. 정상 운영' }]) {
+    expect(await read(changes)).toEqual([]);
+  }
+  expect(h.loadPublicEventsForDates).not.toHaveBeenCalled();
+  expect(await read()).toMatchObject([{ source_id: source.id, exception_type: 'closure', poster_url: '',
+    structured_data: { date, location: source.venue, activity_type: 'social_exception' } }]);
+  expect(h.loadPublicEventsForDates).toHaveBeenCalledWith(date, date);
+  for (const rows of [[], [{ ...generated, automation: { source_id: 'other' } }], [{ ...generated, location: 'other' }],
+    [{ ...generated, dj_name: '휴무' }], [generated, { ...generated, id: 'explicit', automation: null }]]) {
+    h.loadPublicEventsForDates.mockResolvedValueOnce(rows);
+    expect(await read()).toEqual([]);
+  }
+  h.loadPublicEventsForDates.mockRejectedValueOnce(new Error('verification unavailable'));
+  await expect(read()).rejects.toThrow('verification unavailable');
 });
 
 it('reads the last successful and current social DJs without accepting OCR fee headings as performers', () => {
@@ -150,6 +230,20 @@ it('preserves successful posts when another post in the same source fails', asyn
   h.extractCandidatesFromText.mockResolvedValue([]);
   await h.buildCandidatesFromText(input('https://example.com/failed'));
   expect(h.extractCandidatesFromText).toHaveBeenCalledTimes(3);
+});
+
+it('reopens a document with new verified board evidence and binds it to a single DJ social only', async () => {
+  const h = harness();
+  const doc = input('https://cafe.naver.com/f-e/cafes/10342583/articles/157290');
+  const confirmed = { ...doc, djBoard: '소셜 DJ (화/토)' };
+  const social = () => ({ ...candidate('dj'), structured_data: { activity_type: 'social', djs: ['후안'] } });
+  h.extractCandidatesFromText.mockResolvedValueOnce([]).mockResolvedValueOnce([social()])
+    .mockResolvedValueOnce([candidate('lesson')]).mockResolvedValueOnce([social(), social()]);
+  await h.buildCandidatesFromText(doc);
+  h.completedItems.source = [h.pendingDocuments.source[0].key];
+  expect((await h.buildCandidatesFromText(confirmed))[0].extracted_text).toContain('공식 게시판: 소셜 DJ (화/토)');
+  expect((await h.buildCandidatesFromText(confirmed))[0].extracted_text).toBe('lesson');
+  expect((await h.buildCandidatesFromText(confirmed)).map(c => c.extracted_text)).toEqual(['dj', 'dj']);
 });
 
 it('retries only the failed child of a multi-event document, including after restart', async () => {

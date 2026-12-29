@@ -25,6 +25,30 @@ it('waits through a metadata-only page and accepts an image-only original articl
   expect(readNaverArticleDocument().images[0].src).toBe('/original.png');
 });
 
+it('accepts social board evidence only from the matching article, cafe and configured menu', () => {
+  const boardUrl = 'https://cafe.naver.com/f-e/cafes/10342583/menus/264?viewType=L';
+  const articleUrl = 'https://cafe.naver.com/f-e/cafes/10342583/articles/157290?menuid=264';
+  const read = () => readNaverArticleDocument({ boardUrl, articleUrl }).socialBoard;
+  vi.stubGlobal('location', new URL(articleUrl.replace('/f-e/', '/ca-fe/')));
+  try {
+    document.body.innerHTML = `<div class="article_header"><a class="link_board"
+      href="https://cafe.naver.com/f-e/ArticleList.nhn?search.clubid=10342583&amp;search.menuid=264">소셜 DJ (화/토)</a></div>`;
+    expect(read()).toBe('소셜 DJ (화/토)');
+    const link = document.querySelector('a');
+    for (const [from, to] of [['264', '233'], ['10342583', '10342584'], ['cafe.naver.com', 'example.org']]) {
+      const old = link.href;
+      link.href = old.replace(from, to);
+      expect(read()).toBeUndefined();
+      link.href = old;
+    }
+    expect(readNaverArticleDocument({ boardUrl, articleUrl: articleUrl.replace('157290', '157291') }).socialBoard).toBeUndefined();
+    document.querySelector('div').className = 'ReplyBox';
+    expect(read()).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each(['#tbody', '.NHN_Writeform_Main', '.post_ct', '.ContentRenderer'])('preserves legacy body and poster ownership (%s)', selector => {
   const attribute = selector.startsWith('#') ? 'id' : 'class';
   document.body.innerHTML = `<div class="tit_area"><span class="tit">9월 30일 소셜</span></div><div ${attribute}="${selector.slice(1)}">DJ 나리<img src="/legacy.png"></div><img src="/outside.jpg">`;

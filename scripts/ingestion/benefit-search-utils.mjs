@@ -445,7 +445,7 @@ export function readInstagramPostDocument() {
 // Browser-serializable reader shared by readiness and extraction. A comma-joined
 // selector selects DOM order, so an outer ArticleContentBox can win over its
 // actual article_viewer and mix the author/comments into event evidence.
-export function readNaverArticleDocument({ readyOnly = false } = {}) {
+export function readNaverArticleDocument({ readyOnly = false, boardUrl = '', articleUrl = '' } = {}) {
   const first = (selectors) => selectors.map(selector => document.querySelector(selector)).find(Boolean);
   const viewer = first([
     '.article_viewer', '.se-main-container', '.ContentRenderer', '#tbody',
@@ -465,6 +465,21 @@ export function readNaverArticleDocument({ readyOnly = false } = {}) {
   const publishedAt = document.querySelector('meta[property="article:published_time"]')?.getAttribute('content')
     || document.querySelector('time[datetime]')?.getAttribute('datetime')
     || first(['.ArticleWriter .date', '.article_info .date', '.date'])?.textContent || '';
+  // Pinned notices cross menu boundaries. Only the article's own header
+  // can attest to its board, and it must agree with the configured route.
+  const menu = boardUrl.match(/^https:\/\/cafe\.naver\.com\/f-e\/cafes\/(\d+)\/menus\/(\d+)(?:\?|$)/);
+  const article = articleUrl.match(/^https:\/\/cafe\.naver\.com\/f-e\/cafes\/(\d+)\/articles\/(\d+)(?:\?|$)/);
+  const header = first(['.ArticleTitle a.link_board', '.article_header a.link_board']);
+  const name = header?.textContent?.trim() || '';
+  if (menu && article && menu[1] === article[1] && /^(?:소셜|social)(?:\s|$)/i.test(name)
+    && location.origin === 'https://cafe.naver.com'
+    && location.pathname.endsWith(`/cafes/${article[1]}/articles/${article[2]}`)) {
+    const board = new URL(header.href);
+    if (board.origin === location.origin && board.searchParams.get('search.clubid') === menu[1]
+      && board.searchParams.get('search.menuid') === menu[2]) {
+      return { title, text, images, publishedAt, socialBoard: name };
+    }
+  }
   return { title, text, images, publishedAt };
 }
 

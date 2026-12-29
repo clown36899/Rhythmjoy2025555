@@ -1589,7 +1589,7 @@ async function collectNaverArticleLinks(page, source) {
   const hasEventDate = (title) => /\b20\d{2}[.\-/년]\s*\d{1,2}[.\-/월]\s*\d{1,2}|(?:^|\s)\d{1,2}[./월]\s*\d{1,2}(?:일|\b)/.test(title);
   const hasGraduationEvent = (title) => /졸업\s*(공연|파티)|graduation\s*(show|party|performance)/i.test(title);
   const deduped = [...new Map(items.map((item) => [item.href, item])).values()];
-  const ranked = deduped
+  let ranked = deduped
     .filter((item) => !isNaverAdministrativeNoticeText(`${item.title} ${item.rowText}`))
     .sort((a, b) => {
       const aText = `${a.title} ${a.rowText}`;
@@ -1603,8 +1603,33 @@ async function collectNaverArticleLinks(page, source) {
       const classOnly = source.allowedActivityTypes?.length === 1 && source.allowedActivityTypes[0] === 'class';
       // Lesson intake follows new posts; numeric titles must not pin old classes above them.
       return aSchedule - bSchedule || (classOnly ? 0 : aGraduation - bGraduation || aDate - bDate) || a.index - b.index;
-    })
-    .slice(0, 24);
+    });
+  // A cafe-wide lesson or graduation sticky can otherwise occupy the same
+  // bounded scan forever. Use the title only (rows also contain posting dates).
+  // Completion changes priority, never eligibility for a content recheck.
+  if (automaticSocialCollectionEnabled && !exceptionBacktest && source.scope === 'swing'
+    && (!source.allowedActivityTypes?.length || source.allowedActivityTypes.includes('social'))) {
+    const completed = new Set((completedItems[source.id] || [])
+      .filter(key => key.startsWith('document|')).map(key => key.split('|')[1]));
+    const dated = ranked
+      .filter(({ title }) => closureEventPattern.test(title) || /소셜|정모|디제이|\bD\s*J|\bsocial\b/i.test(title))
+      .map(item => ({
+        item, dates: extractDates(item.title),
+        seen: completed.has(normalizeSourceUrl(item.href)),
+      }))
+      .filter(({ dates }) => dates.length)
+      .sort((a, b) => Number(b.dates.includes(today)) - Number(a.dates.includes(today))
+        || Number(a.seen) - Number(b.seen) || a.item.index - b.item.index)
+      .map(({ item }) => item);
+    if (dated.length) {
+      const limit = resolveSourceScanLimit(source, ranked.length);
+      const overview = ranked.find(item => !dated.includes(item)
+        && (naverScheduleOverviewPriority(`${item.title} ${item.rowText}`, today, source) < 4 || hasGraduationEvent(item.title)));
+      if (overview && limit > 1) dated.splice(limit - 1, 0, overview);
+      ranked = unique([...dated, ...ranked]);
+    }
+  }
+  ranked = ranked.slice(0, 24);
   if (traceSourceIds.has(source.id)) {
     log(`trace ${source.id} naver links: ${JSON.stringify(ranked.slice(0, 12).map((item) => ({ title: item.title, href: item.href })))}`);
   }
@@ -1619,7 +1644,7 @@ async function scrapeNaverArticle(page, link, source) {
   await page.waitForTimeout(700);
   await frame.evaluate(() => window.scrollTo(0, document.body.scrollHeight)).catch(() => {});
   await page.waitForTimeout(700);
-  const data = await frame.evaluate(readNaverArticleDocument);
+  const data = await frame.evaluate(readNaverArticleDocument, { boardUrl: source.url, articleUrl: link.href });
 
   const posterUrls = selectSourceOrderedPosterUrls(data.images, 3);
   const posterUrl = posterUrls[0] || pickPosterImage(data.images);
@@ -1627,9 +1652,26 @@ async function scrapeNaverArticle(page, link, source) {
   // cleanup removes leading dates and must not run before the date guards.
   const title = compactText(data.title || link.title);
   const text = stripNaverCafeChrome(`${data.title}\n${data.text}`);
+  const board = data.socialBoard && data.title && data.publishedAt && source.venue && source.scope === 'swing'
+    && source.autoRegistrationAllowedActivityTypes?.includes('social')
+    && (!source.allowedActivityTypes?.length || source.allowedActivityTypes.includes('social'))
+    && automaticSocialCollectionEnabled && !exceptionBacktest ? data.socialBoard : '';
+  const dated = board && title.match(/^(20\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})[.일]?\s+(.+)$/);
+  const body = compactText(data.text);
+  // Text-only notices can suppress a generated placeholder, never create a
+  // social. Require independent, unambiguous title and body statements.
+  const textClosureDate = dated && !data.images.length
+    && ['', source.name, source.venue].some(prefix => dated[4] === `${prefix} 소셜 휴무`.trim())
+    && /^소셜\s*(?:없음|없습니다|휴무(?:입니다)?)[.!]*$/.test(body)
+    ? isoDate(dated[1], dated[2], dated[3]) : '';
+  const djBoard = dated && posterUrl && /(?:DJ|디제이)/i.test(dated[4]) && /(?:DJ|디제이)/i.test(body)
+    && !/(?:강습|수업|클래스|워크숍|파티|경연|대회|공연|휴무|취소|party|workshop|class|competition)/i.test(text)
+    ? board : '';
   return buildCandidatesFromText({
     source,
     sourceUrl: normalizeSourceUrl(link.href),
+    ...(textClosureDate ? { textClosureDate } : {}),
+    ...(djBoard ? { djBoard } : {}),
     text: `${title}\n${text}`,
     title,
     posterUrl,
@@ -2187,7 +2229,11 @@ function candidateCompletionKey(candidate) {
 
 async function buildCandidatesFromText(input) {
   const { source, sourceUrl, text, title, posterUrl, posterUrls, publishedAt } = input;
-  const key = ingestionItemKey('document', normalizeSourceUrl(sourceUrl), { source, text, title, posterUrl, posterUrls, publishedAt });
+  const key = ingestionItemKey('document', normalizeSourceUrl(sourceUrl), {
+    source, text, title, posterUrl, posterUrls, publishedAt,
+    ...(input.textClosureDate ? { textClosureDate: input.textClosureDate } : {}),
+    ...(input.djBoard ? { djBoard: input.djBoard } : {}),
+  });
   if (progressTrackingEnabled && deferredItems[source.id]?.[key]?.length && !deferredItems[source.id][key].includes(today)) {
     log(`defer unchanged document ${source.id}: not an occurrence day (${sourceUrl})`);
     return [];
@@ -2202,6 +2248,12 @@ async function buildCandidatesFromText(input) {
   const failureStart = result.accessFailures.length;
   const candidates = (await extractCandidatesFromText(input))
     .filter(candidate => isAutomaticCollectionActivityEnabled(candidate.structured_data?.activity_type));
+  // Preserve the original activity and lineup. Only add the verified board
+  // as quotable context for a single already-classified DJ social.
+  if (input.djBoard && candidates.length === 1 && candidates[0].structured_data?.activity_type === 'social'
+    && candidates[0].structured_data.djs?.length && !candidates[0]._ai_evidence_text) {
+    candidates[0].extracted_text += `\n공식 게시판: ${input.djBoard}`;
+  }
   if (progressTrackingEnabled) {
     (pendingDocuments[source.id] ||= []).push({ key, url: normalizeSourceUrl(sourceUrl),
       candidateKeys: candidates.map(candidateCompletionKey),
@@ -2223,6 +2275,7 @@ async function extractCandidatesFromText({
   page,
   referer = '',
   publishedAt = '',
+  textClosureDate = '',
   splitMixedSeasonPass = true,
 }) {
   const candidateProvenance = {
@@ -2394,7 +2447,7 @@ async function extractCandidatesFromText({
   ).values()];
   let unscopedClosureCandidates = [];
   if (automaticSocialCollectionEnabled && closureEventPattern.test(cleanText) && !preclassifiedSocialScheduleItems.length) {
-    if (!posterUrls.length && !posterUrl) {
+    if (!posterUrls.length && !posterUrl && !textClosureDate) {
       result.skipped += 1;
       log(`skip ${source.id}: closure notice without poster`);
       return [];
@@ -2444,6 +2497,18 @@ async function extractCandidatesFromText({
     return aiSocialFallbackPromise;
   };
   if (unscopedClosureCandidates.length) {
+    if (textClosureDate && !posterUrlList.length) {
+      const [closure] = unscopedClosureCandidates;
+      if (unscopedClosureCandidates.length !== 1 || closure.exception_type !== 'closure'
+        || closure.source_id !== source.id || closure.structured_data.date !== textClosureDate
+        || closure.structured_data.location !== source.venue) return [];
+      const events = await loadPublicEventsForDates(textClosureDate, textClosureDate);
+      // Do not use venue-only fallback for a posterless closure. An explicit
+      // social, manual deletion, override, or unavailable ledger must win.
+      const atVenue = events.filter(event => (event.location || event.venue_name) === source.venue);
+      const pending = findUnresolvedTodaySocialSources(atVenue, [{ ...source, venue: '' }], textClosureDate);
+      return pending.includes(source.id) ? [closure] : [];
+    }
     const activeSocialCandidates = await aiSocialFallback();
     if (activeSocialCandidates.length) {
       log(`mixed closure/social ${source.id}: recovered ${activeSocialCandidates.length} active social(s) beside ${unscopedClosureCandidates.length} closure(s)`);
