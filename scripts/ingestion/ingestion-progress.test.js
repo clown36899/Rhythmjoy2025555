@@ -8,7 +8,8 @@ import ts from 'typescript';
 import { automaticSocialCollectionEnabled, isAutomaticCollectionActivityEnabled, findSourceById } from './collection-registry.mjs';
 import { isNaverAdministrativeNoticeText, naverScheduleOverviewPriority, readNaverArticleListDocument } from './benefit-search-utils.mjs';
 import { normalizeSourceUrl } from './candidate-utils.mjs';
-import { alignYearlessDatesToPublication, isCollectableDate } from './candidate-utils.mjs';
+import { alignYearlessDatesToPublication, isCollectableDate, extractDatedDjSections, extractIndependentSocialDateSections,
+  mergeSocialScheduleFallbacks } from './candidate-utils.mjs';
 import { stripRepeatedDjContext, stripNaverCafeMemberPrefix, filterDeadlineOnlyEventDates, prepareCandidate, buildCafe24Payload, toMapSafeVenueName, extractExplicitClosureDates, resolveSourceVenueEvidence } from './candidate-utils.mjs';
 import {
   buildIngestionProgressState, completedDocumentKeys, ingestionItemKey,
@@ -220,6 +221,37 @@ it('reads the last successful and current social DJs without accepting OCR fee h
   expect(h.inferDjs('10월 6일 (화)\nDJ 후안')).toEqual(['후안']);
   expect(h.inferVenueDetails(`${monthly}\n장소: 루나`, source)).toEqual({ venue: '루나', provenance: 'source_text' });
 });
+
+it('keeps each dated DJ line and holds a venue mismatch without dropping the correct next occurrence', () => {
+  const today = '2026-12-24';
+  const h = nativeContext({ today, stripRepeatedDjContext, stripNaverCafeMemberPrefix, alignYearlessDatesToPublication,
+    extractDatedDjSections, extractIndependentSocialDateSections, isCollectableDate, mergeSocialScheduleFallbacks,
+    looksLikeNaverCafeChromeLine: () => false, leadingDateTitleRe: /^\d{1,2}[./]/ });
+  vm.runInContext(functions(['inferDjs', 'compactText', 'unique', 'socialDayTitle', 'inferUnambiguousFee',
+    'extractSocialScheduleItems', 'extractHappyHallWeeklySocialItems', 'extractDatedDjSocialItems']), h);
+  const source = findSourceById('kyungsunghall');
+  const items = h.extractSocialScheduleItems(
+    '12.31 THU | 사당 사보이 볼룸\nDJ 단미 · DJ 쓴귤\n한 해의 마지막 밤, 카운트다운\n'
+    + '01.01 FRI | 신촌 경성홀\nDJ 세이지 · DJ 고즈\n새해 첫날 함께해요.',
+    source, '', today);
+  expect(items.map(({ date, djs }) => [date, djs])).toEqual([
+    ['2026-12-31', ['단미', '쓴귤']], ['2027-01-01', ['세이지', '고즈']],
+  ]);
+  const [held, accepted] = items.map(item => buildCafe24Payload({
+    source_id: source.id, source_url: 'https://www.instagram.com/kyungsunghall/p/official/',
+    poster_url: 'https://example.com/lineup.jpg', extracted_text: item.aiEvidenceText,
+    _date_scoped_social_evidence: true,
+    structured_data: {
+      title: item.title, date: item.date, djs: item.djs, activity_type: 'social', event_type: '소셜',
+      venue_name: source.venue, location: source.venue, venue_provenance: 'source_text',
+      dance_scope: 'swing', evidence_scope: 'date_scoped_social',
+    },
+  }, { today }));
+  expect(held.auto_registration).toMatchObject({ ready: false, reasons: ['dated DJ schedule names a different venue: 사보이볼룸'] });
+  expect(held.structured_data.venue_name).toBe('경성홀');
+  expect(accepted.auto_registration.ready).toBe(true);
+});
+
 afterEach(async () => { await Promise.all(directories.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true }))); });
 
 function harness() {

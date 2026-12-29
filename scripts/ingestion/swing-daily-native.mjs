@@ -1155,7 +1155,7 @@ function extractSocialScheduleItems(text = '', source, title = '', publishedAt =
       fee: inferUnambiguousFee(segment),
     });
   }
-  const mergedItems = mergeSocialScheduleFallbacks(items, extractDatedDjSocialItems(raw, source, publishedAt));
+  const mergedItems = mergeSocialScheduleFallbacks(items, extractDatedDjSocialItems(text, source, publishedAt));
   items.splice(0, items.length, ...mergedItems);
   const seen = new Set(items.map((item) => `${item.date}:${item.djs.join(',')}`));
   for (const item of extractHappyHallWeeklySocialItems(raw, source, publishedAt)) {
@@ -1172,8 +1172,9 @@ function extractDatedDjSocialItems(raw = '', source, publishedAt = '') {
   for (const section of extractDatedDjSections({ text: raw, today })) {
     const [date] = alignYearlessDatesToPublication([section.date], raw, publishedAt);
     if (!isCollectableDate(date, { today })) continue;
+    // A caption line break terminates the DJ label, not the following sentence.
+    const djs = inferDjs(section.segment);
     const segment = compactText(section.segment);
-    const djs = inferDjs(segment);
     if (!djs.length) continue;
 
     const dayLabel = section.day || dayLabelFromISO(date);

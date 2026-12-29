@@ -712,7 +712,7 @@ export function extractDatedDjSections({
 } = {}) {
   const raw = String(text || '')
     .normalize('NFKC')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\S\r\n]+/g, ' ')
     .trim();
   if (!/(?<![A-Za-z0-9가-힣])(?:D\s*J|디제이)/i.test(raw)) return [];
 
