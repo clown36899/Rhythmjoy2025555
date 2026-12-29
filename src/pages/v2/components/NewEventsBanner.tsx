@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { HomePosterOrbit } from './HomePosterOrbit';
 import { useNavigate } from 'react-router-dom';
 import { getDanceScopeLabel, type DanceScope } from '../../../utils/danceTaxonomy';
 import { getEventThumbnail, getLightweightEventImage } from '../../../utils/getEventThumbnail';
@@ -381,6 +382,7 @@ const detectImageEdgeTone = (imageUrl: string): Promise<EdgeTone> => (
 );
 
 interface NewEventsBannerProps {
+    orbit?: boolean;
     danceScope?: DanceScope;
     events: Event[];
     onEventClick: (event: Event) => void;
@@ -396,6 +398,7 @@ interface NewEventsBannerProps {
 export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
     events,
     danceScope = 'swing',
+    orbit = false,
     onEventClick,
     defaultThumbnailClass,
     defaultThumbnailEvent,
@@ -415,6 +418,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
     const currentIndex = isControlled
         ? Math.min(Math.max(controlledCurrentIndex ?? 0, 0), Math.max(events.length - 1, 0))
         : internalCurrentIndex;
+    const [stopped, setStopped] = useState(() => orbit && typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
     const [isPaused, setIsPaused] = useState(false);
     const [showInfoModal, setShowInfoModal] = useState(false);
     const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -604,7 +608,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
 
     // 자동 슬라이드 (8초마다)
     useEffect(() => {
-        if (events.length <= 1 || isPaused || isManualPaused) return;
+        if (events.length <= 1 || stopped || isPaused || isManualPaused) return;
 
         const interval = setInterval(() => {
             markSlideMotion('forward');
@@ -612,7 +616,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
         }, 8000);
 
         return () => clearInterval(interval);
-    }, [events, isPaused, isManualPaused, markSlideMotion, setCurrentIndex]);
+    }, [events, stopped, isPaused, isManualPaused, markSlideMotion, setCurrentIndex]);
 
     const goToSlide = useCallback((index: number) => {
         triggerManualPause();
@@ -737,7 +741,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
 
     const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.button !== 0) return;
-        if ((event.target as HTMLElement).closest('button')) return;
+        if ((event.target as HTMLElement).closest('button') && !((event.target as HTMLElement).closest('.bill-orbit'))) return;
 
         dragStateRef.current = {
             mouseDown: true,
@@ -853,7 +857,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
     }, [currentBannerImage]);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
+        if (orbit || typeof window === 'undefined') return undefined;
 
         let frameId = 0;
         const updateDynamicLayout = () => {
@@ -1066,6 +1070,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
             resizeObserver?.disconnect();
         };
     }, [
+        orbit,
         todaySchedules.length,
         currentIndex,
         currentImageAspectRatio,
@@ -1219,17 +1224,35 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
         };
     };
 
-    // PWA 재개 시 refetch 중 currentEvent가 undefined일 수 있음. 모든 Hook 호출 뒤에
-    // 반환해야 렌더 사이의 Hook 순서가 바뀌지 않는다.
-    // Keep the existing frame and quick actions available for an empty genre.
+    const openBenefits = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        onBenefitEventsOpen?.();
+        navigate(`/benefit-events?dance=${danceScope}`);
+    };
+    const openPractice = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        navigate(`/practice?dance=${danceScope}`);
+    };
+    const quickActions = orbit && <div className="bill-shortcuts">
+        <button type="button" onClick={openOneDayRecruitment} aria-label={getDanceScopeLabel(danceScope) + ' 원데이 및 동호회 보기'}>
+            <i className="ri-graduation-cap-line" />원데이·동호회
+        </button>
+        <button type="button" onClick={openBenefits}>
+            <i className="ri-coupon-3-line" />무료·할인
+            {benefitEventUnreadCount > 0 && <b>{Math.min(99, benefitEventUnreadCount)}</b>}
+        </button>
+        <button type="button" onClick={openPractice}>
+            <i className="ri-music-2-line" />연습실
+        </button>
+    </div>;
 
     return (
         <>
             <div
                 ref={containerRef}
-                className="NEB-container"
+                className={orbit ? 'bill-ads' : 'NEB-container'}
                 style={layoutVars}
-                onMouseEnter={() => setIsPaused(true)}
+                onMouseEnter={() => { if (!orbit || window.matchMedia?.('(hover: hover)').matches) setIsPaused(true); }}
                 onMouseLeave={() => {
                     setIsPaused(false);
                     finishMouseDrag();
@@ -1242,10 +1265,10 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
             >
-                <div className="NEB-header">
+                <div className={orbit ? 'bill-ad-header' : 'NEB-header'}>
                     <div>
-                        <strong>신규 이벤트</strong>
-                        <span className="NEB-badge">NEW</span>
+                        <strong>{orbit ? <><span>다가오는 </span>행사 · 강습</> : '신규 이벤트'}</strong>
+                        {!orbit && <span className="NEB-badge">NEW</span>}
                         <button
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -1270,14 +1293,32 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                         >
                             모아보기 <i className="ri-arrow-right-s-line"></i>
                         </button>
+                        {orbit && events.length > 1 && <>
+                            <button aria-label={stopped ? '자동 전환 시작' : '자동 전환 멈춤'} onClick={() => setStopped(!stopped)}>
+                                <i className={stopped ? 'ri-play-fill' : 'ri-pause-fill'} />
+                            </button>
+                            <button aria-label="이전 포스터" onClick={() => goToSlide(currentIndex - 1)}><i className="ri-arrow-left-s-line" /></button>
+                        </>}
                         {events.length > 1 && (
                             <em>
                                 {currentIndex + 1} / {events.length}
                             </em>
                         )}
+                        {orbit && events.length > 1 && <button aria-label="다음 포스터" onClick={() => goToSlide(currentIndex + 1)}><i className="ri-arrow-right-s-line" /></button>}
                     </div>
                 </div>
-
+                {orbit ? <>
+                    {currentEvent ? <HomePosterOrbit events={events} active={currentIndex}
+                        select={index => { if (!dragStateRef.current.suppressClick) goToSlide(index); }}
+                        open={openEventDetail} date={getDateLabel} description={index => bannerDescriptions[index] || ''}
+                        image={(event, index) => {
+                            const url = getBannerImage(event, index);
+                            return hasCustomEventImage(event) && !failedImageUrls[url] ? url : '';
+                        }}
+                        failed={url => setFailedImageUrls(prev => ({ ...prev, [url]: true }))} />
+                        : <div className="bill-empty">등록된 {getDanceScopeLabel(danceScope)} 홍보 일정이 없습니다.</div>}
+                    {quickActions}
+                </> : <>
                 {/* 인디케이터 */}
                 {events.length > 1 && (
                     <div className="NEB-indicators">
@@ -1450,11 +1491,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                         <button
                             type="button"
                             className="NEB-benefitEventsBtn"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                onBenefitEventsOpen?.();
-                                navigate(`/benefit-events?dance=${danceScope}`);
-                            }}
+                            onClick={openBenefits}
                             aria-label={benefitEventUnreadCount > 0
                                 ? `무료, 할인 이벤트 보기, 새 이벤트 ${benefitEventUnreadCount}개`
                                 : '무료, 할인 이벤트 보기'}
@@ -1476,10 +1513,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                         <button
                             type="button"
                             className="NEB-practiceRoomsBtn"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                navigate(`/practice?dance=${danceScope}`);
-                            }}
+                            onClick={openPractice}
                             aria-label="등록된 연습실 찾기"
                         >
                             <span className="NEB-practiceRoomsIcon" aria-hidden="true">
@@ -1560,6 +1594,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                         </aside>
                     )}
                 </div>
+                </>}
             </div >
 
             {/* Info Modal */}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { cafe24 } from '../../../lib/cafe24Client';
+import { useAuth } from '../../../contexts/AuthContext';
 import LocalLoading from '../../../components/LocalLoading';
 import './SwingSceneStats.css';
 
@@ -51,7 +51,7 @@ export default function SwingSceneStats({ onInsertItem, section }: SwingSceneSta
     const { stats, loading, refreshing, manualRefresh } = useSwingSceneStats();
     // Removed local stats/loading/refreshing states
     const [weeklyTab, setWeeklyTab] = useState<'total' | 'monthly'>('monthly');
-    const [isAdmin, setIsAdmin] = useState(false);
+    const { isAdmin } = useAuth();
     const isMounted = useRef(false);
 
     useEffect(() => {
@@ -79,16 +79,6 @@ export default function SwingSceneStats({ onInsertItem, section }: SwingSceneSta
         const handleResize = () => setIsDesktop(window.innerWidth >= 1024);
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, []);
-
-    useEffect(() => {
-        let active = true;
-        const checkAdmin = async () => {
-            const { data: { user } } = await cafe24.auth.getUser();
-            if (active && user?.email === import.meta.env.VITE_ADMIN_EMAIL) setIsAdmin(true);
-        };
-        checkAdmin();
-        return () => { active = false; };
     }, []);
 
     const handleRefreshMetrics = async () => {
@@ -315,7 +305,7 @@ export default function SwingSceneStats({ onInsertItem, section }: SwingSceneSta
                         <span>정확 중복 {stats.dataQuality.deduplicatedOccurrences.toLocaleString()}회 제거</span>
                         <span>{generatedAtLabel} KST 갱신</span>
                     </div>
-                    <p>event_dates를 우선하며, 없을 때만 시작일을 1회로 계산합니다. 이번 달은 현재 등록된 예정 일정까지 포함합니다.</p>
+                    <p>개최일별로 집계하고, 날짜 목록이 없으면 시작일만 한 번 셉니다. 이번 달은 현재 등록된 예정 일정까지 포함합니다.</p>
                 </div>
             )}
 

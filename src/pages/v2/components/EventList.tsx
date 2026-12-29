@@ -414,6 +414,7 @@ const EventList: React.FC<EventListProps> = ({
         />
       ) : (
         <EventPreviewSection
+          calendarEvents={events}
           isSocialSchedulesLoading={loading}
           todayCalendarSchedules={(() => {
             const todayStr = getCalendarTodayDateKey();

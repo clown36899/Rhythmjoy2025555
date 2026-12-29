@@ -1,3 +1,4 @@
+import { useReportPage } from './useReportPage';
 import { useState, useEffect } from 'react';
 import { cafe24 } from '../lib/cafe24Client';
 import { useAuth } from '../contexts/AuthContext';
@@ -73,15 +74,16 @@ export default function AdminSecureMembersModal({ isOpen, onClose }: AdminSecure
         });
     };
 
+    const page = useReportPage(filteredUsers.length, 7, '회원 목록', searchTerm);
     if (!isOpen) return null;
 
     return (
         <div className="boum-overlay">
             {/* Reuse boum-container style with overrides for sizing */}
-            <div className="secure-members-container" translate="no">
+            <div className="secure-members-container" onDragStart={event => event.preventDefault()} translate="no">
                 <div className="boum-header">
                     <div className="boum-header-top">
-                        <h2 className="boum-title">🛡️ 관리자 보안 조회 시스템</h2>
+                        <h2 className="boum-title">회원 현황</h2>
                         <button onClick={onClose} className="boum-close-btn" title="닫기">
                             <i className="ri-close-line"></i>
                         </button>
@@ -93,18 +95,19 @@ export default function AdminSecureMembersModal({ isOpen, onClose }: AdminSecure
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="닉네임 검색..."
+                                placeholder="닉네임 또는 이메일 검색"
                                 className="boum-search-input"
                             />
                             <i className="boum-search-icon ri-search-line"></i>
                         </div>
-                        <button onClick={loadUsers} className="boum-refresh-btn">
+                        <button onClick={loadUsers} className="boum-refresh-btn" aria-label="회원 새로고침">
                             <i className="ri-refresh-line"></i>
                         </button>
                     </div>
                 </div>
 
-                <div className="boum-content">
+                {page.controls}
+                <div className="boum-content" key={page.start}>
                     {loading ? (
                         <div className="boum-loading"><div className="prl-spinner"></div></div>
                     ) : (
@@ -119,7 +122,7 @@ export default function AdminSecureMembersModal({ isOpen, onClose }: AdminSecure
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredUsers.map((user) => (
+                                    {filteredUsers.slice(page.start, page.end).map((user) => (
                                         <tr key={user.id} className="boum-table-row">
                                             <td className="boum-table-cell boum-text-center">
                                                 {user.provider === 'kakao' ? (
@@ -138,7 +141,7 @@ export default function AdminSecureMembersModal({ isOpen, onClose }: AdminSecure
                                                 <div className="boum-nickname-cell">
                                                     <div className="boum-avatar">
                                                         {user.profile_image ? (
-                                                            <img
+                                                            <img draggable={false}
                                                                 src={user.profile_image}
                                                                 alt=""
                                                                 referrerPolicy="no-referrer"

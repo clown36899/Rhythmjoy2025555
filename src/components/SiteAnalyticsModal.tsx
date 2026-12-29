@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { AnalyticsSummary, UserInfo, GuestInfo } from '../utils/analyticsReportTypes';
 import { loadAnalyticsReport } from '../utils/analyticsReportCache';
 import './SiteAnalyticsModal.css';
+import { useReportPage } from './useReportPage';
 
 // [PHASE 18] 타입명 한글화
 const TYPE_NAMES: Record<string, string> = {
@@ -37,6 +38,10 @@ const getTypeName = (type: string): string => TYPE_NAMES[type] || type;
 const getAnalyticsUserDisplayName = (userId: string | null | undefined, nickname?: string | null) =>
     nickname || (userId ? `회원 ${userId.substring(0, 8)}` : '회원');
 export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+    const [panel, setPanel] = useState('요약');
+    const [editingRange, setEditingRange] = useState(false);
+    const body = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [panel]);
     const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
     const [loading, setLoading] = useState(true);
     const [viewMode, setViewMode] = useState<'summary' | 'daily'>('daily');
@@ -119,6 +124,7 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
         setLoading(true);
         detailSequence.current += 1;
         setShowUserList(false); setShowGuestList(false); setDetailLoading(false); setDetailError('');
+        setSelectedTypeDetail(null);
         setSummary(null);
         setLoadError('');
         setReportNotice('');
@@ -218,8 +224,13 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
     // [PHASE 21] 트렌드 데이터 계산 (선택된 기간 전체 반영)
     const trendData = summary ? [...summary.daily_details].reverse() : [];
 
-    const visitTrendData = summary && summary.daily_visit_trend ? [...summary.daily_visit_trend].reverse() : [];
-    const maxVisitCount = visitTrendData.length > 0 ? Math.max(...visitTrendData.map(d => d.count)) : 0;
+    const days = summary?.daily_visit_trend || [];
+    const trend = useReportPage(days.length, 7, '방문 추이', viewMode + dateRange.start + dateRange.end);
+    const visitTrendData = days.slice(trend.start, trend.end).reverse();
+    const content = useReportPage(summary?.total_top_items.length ?? 0, 5, '콘텐츠 순위', reportRange.current.start + reportRange.current.end);
+    const sources = useReportPage(summary?.referrer_stats?.length ?? 0, 5, '유입 순위', reportRange.current.start + reportRange.current.end);
+    const typeItems = useReportPage(selectedTypeDetail?.items.length ?? 0, 8, '활동 항목', selectedTypeDetail?.type);
+    const maxVisitCount = visitTrendData.length > 0 ? Math.max(...days.map(d => d.count)) : 0;
 
     const renderTypeShareChart = () => {
         if (!summary || summary.type_breakdown.length === 0) return null;
@@ -397,7 +408,10 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                             </button>
                         </div>
                         <div className="view-mode-tabs">
-                            <button aria-pressed={viewMode === 'daily'} className={viewMode === 'daily' ? 'active' : ''} onClick={() => setViewMode('daily')}>기간 선택</button>
+                            <button aria-pressed={viewMode === 'daily'} className={viewMode === 'daily' ? 'active' : ''} aria-label="기간 선택" aria-expanded={editingRange && viewMode === 'daily'} onClick={() => {
+                                setEditingRange(viewMode === 'summary' || !editingRange);
+                                setViewMode('daily');
+                            }}>기간 선택 {editingRange && viewMode === 'daily' ? '▴' : '▾'}</button>
                             <button aria-pressed={viewMode === 'summary'} className={viewMode === 'summary' ? 'active' : ''} onClick={() => setViewMode('summary')}>최근 1년</button>
                         </div>
                     </div>
@@ -436,7 +450,7 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                                                 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
                                                 return `${d.getMonth() + 1}.${d.getDate()} (${weekdays[d.getDay()]})`;
                                             }
-                                            return `${dateRange.start} ~ ${dateRange.end}`;
+                                            return `${dateRange.start.slice(5)} ~ ${dateRange.end.slice(5)}`;
                                         })()}
                                     </button>
                                     <button aria-label="다음 날짜" disabled={dateRange.end >= getKRDateString(new Date())} onClick={() => {
@@ -455,7 +469,7 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                                     <button onClick={() => setShortcutRange(30)}>30일</button>
                                 </div>
                             </div>
-                            <div className="range-inputs">
+                            {editingRange && <div className="range-inputs">
                                 <div className="date-input-group">
                                     <label htmlFor="analytics-start">시작일</label>
                                     <input id="analytics-start" type="date" max={getKRDateString(new Date())} value={dateRange.start} onChange={e => e.target.value && setDateRange(prev => ({ start: e.target.value, end: e.target.value > prev.end ? e.target.value : prev.end }))} />
@@ -465,14 +479,18 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                                     <label htmlFor="analytics-end">종료일</label>
                                     <input id="analytics-end" type="date" min={dateRange.start} max={getKRDateString(new Date())} value={dateRange.end} onChange={e => e.target.value && setDateRange(prev => ({ start: e.target.value < prev.start ? e.target.value : prev.start, end: e.target.value }))} />
                                 </div>
-                            </div>
+                            </div>}
                         </div>
                     )}
 
+                    <nav className="report-sections" aria-label="통계 항목">
+                        {['요약', '인기·유입', '활동', '접속·앱', '기준'].map(label =>
+                            <button key={label} type="button" aria-pressed={panel === label} onClick={() => setPanel(label)}>{label}</button>)}
+                    </nav>
                     <button className="analytics-close-btn" aria-label="통계 닫기" onClick={onClose}><span aria-hidden="true">×</span></button>
                 </div>
 
-                <div className="analytics-modal-body">
+                <div className="analytics-modal-body" ref={body}>
                     {!loading && reportNotice && <p className="analytics-save-status" role="status">{reportNotice}</p>}
                     {loadError ? (
                         <div className="analytics-empty" role="alert">
@@ -487,6 +505,7 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                                 <div><span>조회 기간 · 한국 날짜 기준</span><h3>{reportRange.current.start.slice(0, 10)}{reportRange.current.start.slice(0, 10) !== reportRange.current.end.slice(0, 10) && ` ~ ${reportRange.current.end.slice(0, 10)}`}</h3></div>
                                 <span className="analytics-period-badge">{reportRange.current.end.slice(0, 10) === getKRDateString(new Date()) ? '오늘 포함' : '마감된 기간'}</span>
                             </div>
+                            {panel === '요약' && <>
                             <div className="analytics-key-metrics">
                                 <section className="analytics-metric analytics-metric-primary">
                                     <h3>고유 방문자</h3><strong>{((summary.user_clicks || 0) + (summary.anon_clicks || 0)).toLocaleString()}<small>명</small></strong>
@@ -500,36 +519,38 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                                 <section className="analytics-metric"><h3>사이트 활동</h3><strong>{summary.total_clicks.toLocaleString()}<small>회</small></strong><p>클릭·페이지 이동 등 수집된 활동</p></section>
                                 <section className="analytics-metric"><h3>평균 활성 체류</h3><strong className="analytics-duration">{summary.session_stats ? formatDuration(summary.session_stats.avg_duration) : '기록 없음'}</strong><p>체류 기록이 있는 방문 기준 · 최대 30분</p></section>
                             </div>
-                            {visitTrendData.length > 1 && <section className="analytics-panel">
-                                <h3>일별 방문자 추이</h3><p>날짜마다 중복을 제외한 방문자입니다. 일별 합계는 기간 전체 방문자 수와 다를 수 있습니다.</p>
-                                <div className="analytics-daily-chart" tabIndex={0} aria-label="일별 고유 방문자 그래프. 좌우로 스크롤하여 확인할 수 있습니다.">
+                            {days.length > 1 && <section className="analytics-panel">
+                                <div className="report-panel-head"><h3>일별 방문자 추이</h3>{trend.controls}</div><p>날짜마다 중복을 제외한 방문자입니다. 일별 합계는 기간 전체 방문자 수와 다를 수 있습니다.</p>
+                                <div className="analytics-daily-chart" tabIndex={0} aria-label="일별 고유 방문자 그래프">
                                     {visitTrendData.map(day => <div key={day.date} className="analytics-day" title={`${day.date} · ${day.count}명`}><span>{day.count}</span><div><i style={{height: `${maxVisitCount ? day.count / maxVisitCount * 100 : 0}%`}} /></div><small>{day.date.slice(5).replace('-', '/')}</small></div>)}
                                 </div>
                                 <details className="analytics-inline-details"><summary>일별 방문자·활동 수치 보기</summary><div className="analytics-table-wrap"><table><thead><tr><th>날짜</th><th>방문자</th><th>활동</th></tr></thead><tbody>{visitTrendData.map(day => <tr key={day.date}><td>{day.date}</td><td>{day.count.toLocaleString()}명</td><td>{(trendData.find(d => d.date === day.date)?.total ?? 0).toLocaleString()}회</td></tr>)}</tbody></table></div></details>
                             </section>}
-                            <div className="analytics-content-grid">
-                                <section className="analytics-panel"><h3>많이 이용한 콘텐츠</h3><p>수집된 활동 횟수 기준 · 상위 20개</p><div className="ranking-list">
-                                    {summary.total_top_items.length ? summary.total_top_items.map((item, index) => <div className="ranking-item" key={`${item.type}-${index}`}><span className="item-rank">{index + 1}</span><div className="item-info"><span className="item-title">{item.title}</span><span className="item-meta">{getTypeName(item.type)}</span></div><span className="item-count">{item.count.toLocaleString()}회</span></div>) : <p>집계된 콘텐츠 활동이 없습니다.</p>}
+                            </>}
+                            {panel === '인기·유입' && <div className="analytics-content-grid">
+                                <section className="analytics-panel"><div className="report-panel-head"><h3>많이 이용한 콘텐츠</h3>{content.controls}</div><p>수집된 활동 횟수 기준 · 상위 20개</p><div className="ranking-list">
+                                    {summary.total_top_items.length ? summary.total_top_items.slice(content.start, content.end).map((item, index) => <div className="ranking-item" key={`${item.type}-${index}`}><span className="item-rank">{content.start + index + 1}</span><div className="item-info"><span className="item-title">{item.title}</span><span className="item-meta">{getTypeName(item.type)}</span></div><span className="item-count">{item.count.toLocaleString()}회</span></div>) : <p>집계된 콘텐츠 활동이 없습니다.</p>}
                                 </div></section>
-                                <section className="analytics-panel"><h3>어디서 들어왔나요?</h3><p>방문 기록의 유입 경로 · 상위 10개</p><div className="ranking-list">
-                                    {summary.referrer_stats?.length ? summary.referrer_stats.map((ref, index) => <div className="ranking-item" key={ref.source}><span className="item-rank">{index + 1}</span><div className="item-info"><span className="item-title">{ref.source}</span></div><span className="item-count">{ref.count.toLocaleString()}회</span></div>) : <p>집계된 유입 기록이 없습니다.</p>}
+                                <section className="analytics-panel"><div className="report-panel-head"><h3>유입 경로</h3>{sources.controls}</div><p>방문 기록의 유입 경로 · 상위 10개</p><div className="ranking-list">
+                                    {summary.referrer_stats?.length ? summary.referrer_stats.slice(sources.start, sources.end).map((ref, index) => <div className="ranking-item" key={ref.source}><span className="item-rank">{sources.start + index + 1}</span><div className="item-info"><span className="item-title">{ref.source}</span></div><span className="item-count">{ref.count.toLocaleString()}회</span></div>) : <p>집계된 유입 기록이 없습니다.</p>}
                                 </div></section>
-                            </div>
-                            <details className="analytics-panel analytics-expanded"><summary>활동 종류·메뉴 이용 상세</summary><p>종류별 비율은 전체 활동 횟수 기준입니다. 항목을 누르면 상세 목록을 볼 수 있습니다.</p>{renderTypeShareChart()}{renderBottomMenuAppsPanel()}</details>
-                            <details className="analytics-panel analytics-expanded"><summary>접속 패턴·앱 이용 상세</summary>
+                            </div>}
+                            {panel === '활동' && <section className="analytics-panel analytics-expanded"><h3>활동 종류·메뉴 이용 상세</h3><p>종류별 비율은 전체 활동 횟수 기준입니다. 항목을 누르면 상세 목록을 볼 수 있습니다.</p>{renderTypeShareChart()}{renderBottomMenuAppsPanel()}</section>}
+                            {panel === '접속·앱' && <section className="analytics-panel analytics-expanded">
+                                {!summary.visitor_stats && !summary.pwa_stats && <p>집계된 접속 패턴과 앱 기록이 없습니다.</p>}
                                 {summary.visitor_stats && <div className="analytics-content-grid">
                                     <section><h3>요일별 방문 횟수</h3><div className="analytics-pattern-bars">{summary.visitor_stats.weekday.map(day => <div key={day.day}><span>{day.day}</span><meter min={0} max={Math.max(...summary.visitor_stats!.weekday.map(d => d.count), 1)} value={day.count} /><b>{day.count}회</b></div>)}</div></section>
                                     <section><h3>시간대별 방문 횟수</h3><div className="analytics-daily-chart" tabIndex={0} aria-label="시간대별 방문 횟수"><>{summary.visitor_stats.hourly.map(hour => <div className="analytics-day" key={hour.hour} title={`${hour.hour}시 · ${hour.count}회`}><span>{hour.count}</span><div><i style={{height: `${hour.ratio}%`}} /></div><small>{hour.hour}시</small></div>)}</></div></section>
                                 </div>}
                                 {summary.pwa_stats && <section className="analytics-app-usage"><h3>설치형 앱으로 접속한 비율 <b>{summary.pwa_stats.pwa_percentage.toFixed(1)}%</b></h3><p>앱 접속 {summary.pwa_stats.pwa_sessions.toLocaleString()}회 · 브라우저 접속 {summary.pwa_stats.browser_sessions.toLocaleString()}회</p><p>접속 기록 기준이며, 설치한 사람 수나 현재 접속자 수를 뜻하지 않습니다.</p></section>}
-                            </details>
-                            <details className="analytics-panel analytics-expanded"><summary>숫자를 읽는 기준</summary><ul>
+                            </section>}
+                            {panel === '기준' && <section className="analytics-panel analytics-expanded"><h3>숫자를 읽는 기준</h3><ul>
                                 <li>고유 방문자는 회원 ID와 기기 식별 정보를 기준으로 중복을 제외합니다. 실제 사람 수와는 차이가 있을 수 있습니다.</li>
                                 <li>방문 횟수는 같은 방문자의 30분 이내 기록을 합친 값입니다. 재방문하면 한 사람이 여러 번 집계될 수 있습니다.</li>
                                 <li>사이트 활동은 페이지 조회 수(PV)나 클릭 수만을 뜻하지 않습니다.</li>
                                 <li>관리자·봇·내부 경로 등 기존 제외 기준을 적용한 결과입니다.</li>
                                 <li>지난 날짜는 저장된 마감 결과를 읽습니다. 오늘은 서버에서 1분마다 갱신하며 이 화면에는 조회 시점의 저장 결과가 표시됩니다.</li>
-                            </ul></details>
+                            </ul></section>}
                         </div>
                     ) : (
                         <div className="analytics-empty">
@@ -794,12 +815,13 @@ export default function SiteAnalyticsModal({ isOpen, onClose }: { isOpen: boolea
                             <div className="user-list-modal" onClick={e => e.stopPropagation()}>
                                 <div className="user-list-header">
                                     <h3><i className="ri-list-check"></i> {selectedTypeDetail.type} 상세 통계</h3>
+                                    {typeItems.controls}
                                     <button aria-label="활동 상세 닫기" onClick={() => setSelectedTypeDetail(null)}><span aria-hidden="true">×</span></button>
                                 </div>
                                 <div className="user-list-body">
-                                    {selectedTypeDetail.items.map((item, index) => (
+                                    {selectedTypeDetail.items.slice(typeItems.start, typeItems.end).map((item, index) => (
                                         <div key={index} className="user-list-item">
-                                            <span className="user-index">{index + 1}</span>
+                                            <span className="user-index">{typeItems.start + index + 1}</span>
                                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                 <span className="user-name" style={{ fontSize: '0.9rem' }}>{item.title}</span>
                                                 {item.url && (

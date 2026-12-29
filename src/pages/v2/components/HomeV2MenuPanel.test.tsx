@@ -136,7 +136,7 @@ describe('HomeV2MenuPanel configured quick items', () => {
 
         await user.click(benefitButton);
         await waitFor(() => expect(mocks.markBenefitEventsSeen).toHaveBeenCalledTimes(1));
-        expect(screen.getByTestId('benefit-location')).toHaveTextContent('/benefit-events?dance=salsa');
+        await waitFor(() => expect(screen.getByTestId('benefit-location')).toHaveTextContent('/benefit-events?dance=salsa'));
     });
 
     it('uses the admin default when an authenticated member has no personal layout', async () => {

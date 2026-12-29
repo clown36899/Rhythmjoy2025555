@@ -92,6 +92,30 @@ describe('server-owned analytics report UI', () => {
         expect(mocks.rpc).toHaveBeenCalledTimes(1);
     });
 
+    it('pages daily counts and ranked content without fetching or rebuilding a report', async () => {
+        const data = saved().data;
+        Object.assign(data.report.summary, {
+            total_clicks: 70,
+            daily_visit_trend: Array.from({length: 8}, (_, i) => ({ date: '2026-12-' + (28 - i), count: 100 - i })),
+            total_top_items: Array.from({length: 6}, (_, i) => ({title: '행사 ' + i, count: 10 - i, type: 'event'})),
+        });
+        mocks.rpc.mockResolvedValue({ data, error: null });
+        render(<SiteAnalyticsModal isOpen onClose={() => {}} />);
+        await screen.findByText('고유 방문자');
+        expect(screen.getByTitle('2026-12-28 · 100명')).toBeTruthy();
+        fireEvent.click(screen.getByLabelText('방문 추이 다음'));
+        expect(screen.getByTitle('2026-12-21 · 93명')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', {name: '인기·유입'}));
+        expect(screen.queryByText('행사 5')).toBeNull();
+        fireEvent.click(screen.getByLabelText('콘텐츠 순위 다음'));
+        expect(screen.getByText('행사 5')).toBeTruthy();
+        for (const name of ['활동', '접속·앱', '기준', '요약']) {
+            fireEvent.click(screen.getByRole('button', {name}));
+        }
+        expect(mocks.rpc).toHaveBeenCalledTimes(1);
+        expect(mocks.rpc.mock.calls[0][0]).toBe('get_analytics_summary_v2');
+    });
+
     it('uses the displayed annual range for CSV and keeps date reads separate from rebuilding', async () => {
         const result:any = saved();
         result.data.report.summary.user_clicks = 1;

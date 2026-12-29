@@ -7,6 +7,7 @@ import SwingSceneStats from './SwingSceneStats';
 import MonthlyWebzine from './MonthlyBillboard/MonthlyWebzine';
 import LocalLoading from '../../../components/LocalLoading';
 import './StatsModal.css';
+import '../../../components/ReportControls.css';
 
 
 interface StatsModalProps {
@@ -32,6 +33,7 @@ export default function StatsModal({ isOpen, onClose, userId, initialTab = 'my' 
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
     const [activeTab, setActiveTab] = useState<'my' | 'scene' | 'monthly'>('my');
     const hasUserStats = Boolean(userId);
+    const [scenePanel, setScenePanel] = useState('summary');
 
 
 
@@ -144,36 +146,36 @@ export default function StatsModal({ isOpen, onClose, userId, initialTab = 'my' 
 
 
             <div className={`stats-modal ${activeTab === 'monthly' || activeTab === 'scene' ? 'wide-mode' : ''}`}>
-                <button onClick={onClose} className="close-btn">
+                <button onClick={onClose} className="close-btn" aria-label="게시물 통계 닫기">
                     <i className="ri-close-line close-icon"></i>
                 </button>
 
                 <div className="tabs-header">
                     <div className="tabs-container">
-                        <h2
+                        <button type="button"
                             ref={(el) => { tabRefs.current['my'] = el; }}
-                            onClick={() => handleTabChange('my')}
+                            aria-pressed={activeTab === 'my'} onClick={() => handleTabChange('my')}
                             className={`tab-item ${activeTab === 'my' ? 'active' : ''} ${!hasUserStats ? 'disabled' : ''}`}
                             aria-disabled={!hasUserStats}
                             title={!hasUserStats ? '로그인 후 이용 가능' : undefined}
                         >
                             내 활동
-                        </h2>
-                        <h2
+                        </button>
+                        <button type="button"
                             ref={(el) => { tabRefs.current['scene'] = el; }}
-                            onClick={() => handleTabChange('scene')}
+                            aria-pressed={activeTab === 'scene'} onClick={() => handleTabChange('scene')}
                             className={`tab-item ${activeTab === 'scene' ? 'active' : ''}`}
                         >
                             스윙씬 통계
                             <span className="badge-beta">서버 기준</span>
-                        </h2>
-                        <h2
+                        </button>
+                        <button type="button"
                             ref={(el) => { tabRefs.current['monthly'] = el; }}
-                            onClick={() => handleTabChange('monthly')}
+                            aria-pressed={activeTab === 'monthly'} onClick={() => handleTabChange('monthly')}
                             className={`tab-item ${activeTab === 'monthly' ? 'active' : ''}`}
                         >
                             월간 빌보드
-                        </h2>
+                        </button>
                         <div className="tab-indicator" style={{
                             '--indicator-left': indicatorStyle.left,
                             '--indicator-width': indicatorStyle.width
@@ -214,12 +216,16 @@ export default function StatsModal({ isOpen, onClose, userId, initialTab = 'my' 
                             </p>
                         </div>
 
-                        <div className={`tab-content tab-content-full ${activeTab === 'scene' ? 'active' : ''}`}>
+                        <div className={`tab-content tab-content-full ${activeTab === 'scene' ? 'active' : ''}`} data-scene={scenePanel}>
+                            <nav aria-label="스윙씬 통계 항목" className="report-sections">
+                                {Object.entries({ summary: '요약', monthly: '월별', types: '유형', genres: '장르', lead: '등록 시점' }).map(([key, label]) =>
+                                    <button key={key} type="button" aria-pressed={scenePanel === key} onClick={() => setScenePanel(key)}>{label}</button>)}
+                            </nav>
                             <SwingSceneStats />
                         </div>
 
                         <div className={`tab-content tab-content-full ${activeTab === 'monthly' ? 'active' : ''}`}>
-                            <MonthlyWebzine />
+                            <MonthlyWebzine compact />
                         </div>
 
                     </div>

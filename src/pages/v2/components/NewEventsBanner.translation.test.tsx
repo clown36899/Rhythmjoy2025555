@@ -107,6 +107,36 @@ describe('NewEventsBanner translation refresh', () => {
         expect(active()).toHaveTextContent('첫번째 광고');
     });
 
+    it('keeps the orbit paused, wraps the deck and only opens the front poster', () => {
+        vi.useFakeTimers();
+        const open = vi.fn();
+        const ads = [...events, { ...events[1], id: 3, title: '세번째 광고', image: '/poster.jpg' }];
+        const { getByLabelText, container } = render(
+            <MemoryRouter><ModalProvider>
+                <NewEventsBanner orbit events={ads} onEventClick={open}
+                    defaultThumbnailClass="/class.png" defaultThumbnailEvent="/event.png" />
+            </ModalProvider></MemoryRouter>
+        );
+        const active = () => container.querySelector('.bill-orbit [aria-current=true]');
+        fireEvent.click(getByLabelText('자동 전환 멈춤'));
+        act(() => vi.advanceTimersByTime(16000));
+        expect(active()).toHaveTextContent('첫번째 광고');
+        fireEvent.click(getByLabelText('이전 포스터'));
+        expect(active()?.querySelector('img')).toHaveAttribute('draggable', 'false');
+        fireEvent.error(active()!.querySelector('img')!);
+        expect(active()).toHaveTextContent('세번째 광고');
+        fireEvent.click(getByLabelText('다음 포스터'));
+        expect(active()).toHaveTextContent('첫번째 광고');
+        fireEvent.click(getByLabelText('두번째 광고 앞으로 가져오기'));
+        expect(open).not.toHaveBeenCalled();
+        fireEvent.click(active()!);
+        expect(open).toHaveBeenCalledWith(ads[1]);
+        fireEvent.click(getByLabelText('자동 전환 시작'));
+        act(() => vi.advanceTimersByTime(8000));
+        act(() => vi.advanceTimersByTime(8000));
+        expect(active()).toHaveTextContent('세번째 광고');
+    });
+
     it('uses title and safe description for missing or failed posters across ad categories', () => {
         const onEventClick = vi.fn();
         const examples = [
@@ -117,7 +147,8 @@ describe('NewEventsBanner translation refresh', () => {
         ] as Event[];
         const { container } = render(
             <MemoryRouter><ModalProvider>
-                <NewEventsBanner events={examples} onEventClick={onEventClick} />
+                <NewEventsBanner events={examples} onEventClick={onEventClick}
+                    defaultThumbnailClass="/class.png" defaultThumbnailEvent="/event.png" />
             </ModalProvider></MemoryRouter>
         );
         const slides = container.querySelectorAll('.NEB-slide');

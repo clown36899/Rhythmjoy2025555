@@ -1,3 +1,4 @@
+import { useReportPage } from './useReportPage';
 import { useState, useEffect } from 'react';
 import { cafe24 } from '../lib/cafe24Client';
 import { useAuth } from '../contexts/AuthContext';
@@ -204,25 +205,27 @@ export default function AdminAppStatusModal({ isOpen, onClose, initialTab }: Adm
         else loadPushSubscribers();
     };
 
+    const page = useReportPage(activeTab === 'pwa' ? filteredPwa.length : filteredPush.length,
+        4, '설치·구독 목록', activeTab + searchTerm);
     if (!isOpen) return null;
 
     const isLoading = activeTab === 'pwa' ? pwaLoading : pushLoading;
     const currentStats = activeTab === 'pwa' ? pwaStats : pushStats;
     const statLabels = activeTab === 'pwa'
         ? ['PWA 설치', 'iOS', 'Android', '회원']
-        : ['전체 기기', 'iOS', 'Android', '알림 ON'];
+        : ['구독 회원', 'iOS', 'Android', '알림 ON'];
     const statColors = ['var(--text-primary)', '#34d399', '#fbbf24', activeTab === 'pwa' ? '#10b981' : '#f87171'];
 
     return (
         <div className="aasm-overlay" onClick={onClose}>
-            <div className="aasm-container" translate="no" onClick={e => e.stopPropagation()}>
+            <div className="aasm-container" onDragStart={event => event.preventDefault()} translate="no" onClick={e => e.stopPropagation()}>
                 <div className="aasm-header">
                     <div className="aasm-header-top">
                         <h2 className="aasm-title">
                             <i className="ri-smartphone-line"></i>
                             앱 / 알림 현황
                         </h2>
-                        <button onClick={onClose} className="aasm-close-btn">
+                        <button onClick={onClose} className="aasm-close-btn" aria-label="닫기">
                             <i className="ri-close-line"></i>
                         </button>
                     </div>
@@ -268,26 +271,27 @@ export default function AdminAppStatusModal({ isOpen, onClose, initialTab }: Adm
                                 className="aasm-search-input"
                             />
                         </div>
-                        <button onClick={handleRefresh} className="aasm-refresh-btn">
+                        <button onClick={handleRefresh} className="aasm-refresh-btn" aria-label="현황 새로고침">
                             <i className="ri-refresh-line"></i>
                         </button>
                     </div>
                 </div>
 
-                <div className="aasm-content">
+                {page.controls}
+                <div className="aasm-content" key={page.start}>
                     {isLoading ? (
                         <div className="boum-loading"><div className="prl-spinner"></div></div>
                     ) : (
                         <div className="aasm-grid">
                             {activeTab === 'pwa' ? (
-                                filteredPwa.length > 0 ? filteredPwa.map(inst => {
+                                filteredPwa.length > 0 ? filteredPwa.slice(page.start, page.end).map(inst => {
                                     const device = getDeviceInfo(inst.user_agent);
                                     return (
                                         <div key={inst.id} className="aasm-card">
                                             <div className="aasm-user-info">
                                                 <div className="aasm-avatar">
                                                     {inst.board_users?.profile_image ? (
-                                                        <img src={inst.board_users.profile_image} alt="" referrerPolicy="no-referrer" />
+                                                        <img draggable={false} src={inst.board_users.profile_image} alt="" referrerPolicy="no-referrer" />
                                                     ) : (
                                                         <i className="ri-user-smile-line"></i>
                                                     )}
@@ -328,14 +332,14 @@ export default function AdminAppStatusModal({ isOpen, onClose, initialTab }: Adm
                                     <div className="aasm-empty"><i className="ri-error-warning-line"></i><p>PWA 설치 데이터가 없습니다.</p></div>
                                 )
                             ) : (
-                                filteredPush.length > 0 ? filteredPush.map(sub => {
+                                filteredPush.length > 0 ? filteredPush.slice(page.start, page.end).map(sub => {
                                     const device = getDeviceInfo(sub.user_agent);
                                     return (
                                         <div key={sub.id} className="aasm-card">
                                             <div className="aasm-user-info">
                                                 <div className="aasm-avatar">
                                                     {sub.board_users?.profile_image ? (
-                                                        <img src={sub.board_users.profile_image} alt="" referrerPolicy="no-referrer" />
+                                                        <img draggable={false} src={sub.board_users.profile_image} alt="" referrerPolicy="no-referrer" />
                                                     ) : (
                                                         <i className="ri-user-smile-line"></i>
                                                     )}

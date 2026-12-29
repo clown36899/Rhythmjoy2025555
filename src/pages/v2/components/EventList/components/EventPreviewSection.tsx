@@ -10,6 +10,10 @@ import type { HomeSectionVisibility } from "../hooks/useHomeSectionVisibility";
 import { DEFAULT_HOME_SECTION_VISIBILITY } from "../hooks/useHomeSectionVisibility";
 
 import { EventPreviewRow } from "./EventPreviewRow";
+import { WeeklySocialBoard } from "../../WeeklySocialBoard";
+import { isKioskModeEnabled } from "../../../../../lib/kioskMode";
+import { useTheme } from "../../../../../contexts/ThemeContext";
+import "../../HomeBillboard.css";
 import { NewEventsBanner } from "../../NewEventsBanner";
 import {
     calendarDanceScopeOptions,
@@ -44,7 +48,7 @@ interface EventPreviewSectionProps {
     benefitEventUnreadCount: number;
     onBenefitEventsOpen: () => void;
     favoriteEventsList: Event[];
-    // events: Event[]; // Removed for BillboardSection
+    calendarEvents?: Event[];
 
     onEventClick: (event: Event) => void;
     onEventHover?: (id: number | string | null) => void;
@@ -60,6 +64,8 @@ interface EventPreviewSectionProps {
 }
 
 interface HomeNewEventsDesktopSplitProps {
+    hasFavorites: boolean;
+    calendarEvents?: Event[];
     danceScope: HomeAdDanceScope;
     onDanceScopeChange: (scope: HomeAdDanceScope) => void;
     events: Event[];
@@ -122,10 +128,19 @@ const HomeTodaySchedulePanel: React.FC<{
     );
 };
 
+function BillboardThemeSwitch() {
+    const { theme, toggleTheme } = useTheme();
+    return <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? '화이트 모드' : '다크 모드'}>
+        <i className={theme === 'dark' ? 'ri-sun-line' : 'ri-moon-line'} />
+    </button>;
+}
+
 const HomeNewEventsDesktopSplit: React.FC<HomeNewEventsDesktopSplitProps> = ({
     danceScope,
     onDanceScopeChange,
     events,
+    calendarEvents,
+    hasFavorites,
     todaySchedules,
     onEventClick,
     defaultThumbnailClass,
@@ -144,7 +159,7 @@ const HomeNewEventsDesktopSplit: React.FC<HomeNewEventsDesktopSplitProps> = ({
     const shouldShowScopeStrip = visibleDanceScopeOptions.length > 1;
 
     useEffect(() => {
-        if (!shouldShowScopeStrip || typeof document === "undefined") return;
+        if (typeof document === "undefined") return;
         setHeaderScopeTarget(document.getElementById("home-neb-header-scope-target"));
     }, [shouldShowScopeStrip]);
 
@@ -172,6 +187,28 @@ const HomeNewEventsDesktopSplit: React.FC<HomeNewEventsDesktopSplitProps> = ({
         </div>
     );
 
+
+    const orbit = calendarEvents && !isKioskModeEnabled();
+    if (orbit) {
+        const scopeControl = <div className="bill-tools">
+            <select value={danceScope} aria-label="메인 광고 장르 선택"
+                onChange={event => onDanceScopeChange(event.target.value as HomeAdDanceScope)}>
+                {visibleDanceScopeOptions.map(option => <option key={option.key} value={option.key} disabled={!option.publicAvailable}>
+                    {option.label}{option.publicAvailable ? '' : ' 준비중'}
+                </option>)}
+            </select>
+            <BillboardThemeSwitch />
+        </div>;
+        return <section className="bill-home" aria-label="주간 소셜과 홍보">
+            {headerScopeTarget ? createPortal(scopeControl, headerScopeTarget) : scopeControl}
+            <NewEventsBanner orbit key={danceScope + ':' + displayEventKey} events={displayEvents}
+                danceScope={danceScope} onEventClick={onEventClick}
+                defaultThumbnailClass={defaultThumbnailClass} defaultThumbnailEvent={defaultThumbnailEvent}
+                benefitEventUnreadCount={benefitEventUnreadCount} onBenefitEventsOpen={onBenefitEventsOpen} />
+            <WeeklySocialBoard key={danceScope} scope={danceScope} events={calendarEvents}
+                hasFavorites={hasFavorites} todayOrder={todaySchedules.map(item => String(item.id))} onEventClick={onEventClick} />
+        </section>;
+    }
 
     return (
         <section className="home-neb-standard-layout" aria-label="신규 이벤트 광고">
@@ -220,7 +257,7 @@ export const EventPreviewSection: React.FC<EventPreviewSectionProps> = ({
     benefitEventUnreadCount,
     onBenefitEventsOpen,
     favoriteEventsList,
-    // events, // Removed
+    calendarEvents,
     onEventClick,
     onEventHover,
     highlightEvent,
@@ -233,6 +270,8 @@ export const EventPreviewSection: React.FC<EventPreviewSectionProps> = ({
     sectionVisibility = DEFAULT_HOME_SECTION_VISIBILITY,
 }) => {
     const vis = sectionVisibility;
+    const hasFavorites = vis.show_favorites && favoriteEventsList.length > 0;
+    const favoritesInBoard = Boolean(vis.show_new_events_banner && calendarEvents && !isKioskModeEnabled());
 
 
 
@@ -242,6 +281,8 @@ export const EventPreviewSection: React.FC<EventPreviewSectionProps> = ({
             {vis.show_new_events_banner && (
                 <HomeNewEventsDesktopSplit
                     events={newlyRegisteredEvents}
+                    calendarEvents={calendarEvents}
+                    hasFavorites={hasFavorites}
                     danceScope={normalizeVisibleDanceScope(searchParams.get('dance'))}
                     onDanceScopeChange={(scope) => {
                         const next = new URLSearchParams(searchParams);
@@ -275,7 +316,7 @@ export const EventPreviewSection: React.FC<EventPreviewSectionProps> = ({
 
 
             {/* 4. Favorites (Horizontal) */}
-            {vis.show_favorites && favoriteEventsList.length > 0 && (
+            {hasFavorites && !favoritesInBoard && (
                 <EventPreviewRow
                     title="즐겨찾기한 내 이벤트"
                     icon="ri-star-fill"

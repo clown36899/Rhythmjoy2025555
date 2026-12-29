@@ -61,6 +61,7 @@ export const useMonthlyBillboard = (initialTarget?: { year: number, month: numbe
 
     const [data, setData] = useState<BillboardData | null>(null);
     const [loading, setLoading] = useState(true);
+    const [retry, setRetry] = useState(0);
 
     useEffect(() => {
         let active = true;
@@ -72,9 +73,9 @@ export const useMonthlyBillboard = (initialTarget?: { year: number, month: numbe
             }
         });
         return () => { active = false; };
-    }, [targetDate]);
+    }, [targetDate, retry]);
 
-    const fetchMonthlyData = async (target: { year: number, month: number } | 'all', callback: (data: BillboardData) => void) => {
+    const fetchMonthlyData = async (target: { year: number, month: number } | 'all', callback: (data: BillboardData | null) => void) => {
         try {
             let startStr, endStr, monthLabel, monthKor, rangeStr, eventStartStr, eventEndStr;
             const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -134,7 +135,7 @@ export const useMonthlyBillboard = (initialTarget?: { year: number, month: numbe
             const stats = rpcData as any;
 
             if (!stats || !stats.meta) {
-                console.warn('[Billboard] Empty or invalid data from server');
+                throw new Error('[Billboard] Empty or invalid data from server');
             }
 
             // Meta
@@ -267,15 +268,11 @@ export const useMonthlyBillboard = (initialTarget?: { year: number, month: numbe
 
         } catch (error) {
             console.error('[Billboard] Fetch error:', error);
-            // Even on error, we should stop loading with empty/previous data
-            // but for simplicity we skip state update here and rely on the UI or provided callback
+            callback(null);
         }
     };
 
-    const refetch = () => fetchMonthlyData(targetDate, (result) => {
-        setData(result);
-        setLoading(false);
-    });
-
-    return useMemo(() => ({ data, loading, targetDate, setTargetDate, refetch }), [data, loading, targetDate]);
+    return useMemo(() => ({
+        data, loading, targetDate, setTargetDate, refetch: () => setRetry(n => n + 1)
+    }), [data, loading, targetDate]);
 };

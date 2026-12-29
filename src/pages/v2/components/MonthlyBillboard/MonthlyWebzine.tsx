@@ -3,6 +3,7 @@ import { useMonthlyBillboard, type BillboardData, type RankingItem } from '../..
 import MonthlyLogDetailModal from './MonthlyLogDetailModal';
 import LocalLoading from '../../../../components/LocalLoading';
 import './MonthlyWebzine.css';
+import { useReportPage } from '../../../../components/useReportPage';
 
 // --- Premium Dark Mode Colors (Used for Chart Logic & Dynamic Styles) ---
 const colors = {
@@ -17,20 +18,22 @@ const colors = {
 
 
 interface MonthlyWebzineProps {
+    compact?: boolean;
     onInsertItem?: (type: string, name: string, config: any) => void;
     section?: 'lifecycle' | 'hourly-pattern' | 'lead-time' | 'top-20';
 }
 
-const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
-    const { data, loading, targetDate, setTargetDate } = useMonthlyBillboard();
+const MonthlyWebzine = ({ onInsertItem, section, compact = false }: MonthlyWebzineProps) => {
+    const { data, loading, targetDate, setTargetDate, refetch } = useMonthlyBillboard();
+    const [panel, setPanel] = useState(0);
     const [viewMode, setViewMode] = useState<'percent' | 'count'>('percent');
     const [userActivityInfo, setUserActivityInfo] = useState<{ day: string, val: number, idx: number } | null>(null);
     const [hoverHour, setHoverHour] = useState<number | null>(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
 
-    // Initial Tooltip Setup - Set only once when data becomes available
+    // Initialize each report from its own peak, without overriding manual selection.
     useEffect(() => {
-        if (data?.weeklyFlow?.visitorTrafficDays && !userActivityInfo) {
+        if (data?.weeklyFlow?.visitorTrafficDays) {
             const traffic = data.weeklyFlow.visitorTrafficDays;
             const maxVal = Math.max(...traffic, 0);
             const maxIdx = traffic.indexOf(maxVal);
@@ -41,7 +44,7 @@ const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
                 });
             }
         }
-    }, [data, userActivityInfo]);
+    }, [data]);
 
     const { weeklyFlow, dailyFlow, leadTime, topContents, meta } = data || {
         weeklyFlow: { classStartRatio: 0, weekendSocialRatio: 0, weekendClassDrop: 0, classStartDays: [], socialRunDays: [], visitorTrafficDays: [] },
@@ -135,6 +138,13 @@ const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
     }, [sourceData, maxValHourly, stepX, hourlyH, hourlyW]);
 
 
+    const ranks = useReportPage(Math.min(topContents.length, 20), compact ? 5 : 20, '조회 순위', selectedValue);
+    if (!loading && !data) {
+        return <div className="mw-report-error" role="alert">
+            <p>월간 통계를 불러오지 못했습니다.</p>
+            <button type="button" onClick={refetch}>다시 조회</button>
+        </div>;
+    }
     if (loading || !data) {
         return (
             <div className="mw-loading-container">
@@ -155,12 +165,12 @@ const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
                     <div className="mw-header dashboard-header">
                         <div className="mw-header-info">
                             <div className="mw-eyebrow mw-eyebrow-group">
-                                <span>Monthly Insight</span>
+                                <span>월간 통계</span>
                                 <span className="mw-header-separator">•</span>
                                 <select
                                     value={selectedValue}
                                     onChange={handleMonthChange}
-                                    className="mw-month-select"
+                                    aria-label="집계 월" className="mw-month-select"
                                 >
                                     {monthOptions.map(opt => (
                                         <option key={opt.value} value={opt.value} className="mw-month-option">
@@ -170,23 +180,27 @@ const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
                                     <option value="all" className="mw-month-option">전체 기간 (All Time)</option>
                                 </select>
                             </div>
-                            <h1 className="mw-headline">동호회의 주말, 외부 강습의 평일.</h1>
+                            {!compact && <h1 className="mw-headline">동호회의 주말, 외부 강습의 평일.</h1>}
                             <p className="mw-header-note">
                                 * 매월 1일 지난 달의 데이터를 분석하여 업데이트됩니다.
                             </p>
                         </div>
-                        <div className="mw-meta-box" onClick={() => setShowDetailModal(true)}>
+                        <button type="button" aria-label="월간 통계 상세" className="mw-meta-box" onClick={() => setShowDetailModal(true)}>
                             <div className="mw-meta-data-row">
                                 <span className="mw-highlight-dot">●</span>
-                                <strong>Data</strong>: {meta.uniqueVisitors.toLocaleString()} Visitors · {meta.totalViews.toLocaleString()} Views
+                                방문자 {meta.uniqueVisitors.toLocaleString()}명 · 조회 {meta.totalViews.toLocaleString()}회 ↗
                             </div>
-                            <div><span className="mw-meta-sub">Activity {meta.totalLogs.toLocaleString()} · Range: {meta.range}</span></div>
-                        </div>
+                            <div><span className="mw-meta-sub">활동 {meta.totalLogs.toLocaleString()}건 · {meta.range}</span></div>
+                        </button>
                     </div>
                 )}
 
+                {compact && <nav className="report-sections" aria-label="월간 통계 항목">
+                    {['요일별', '시간대', '등록 시점', '조회 순위'].map((label, index) =>
+                        <button key={label} aria-pressed={panel === index} type="button" onClick={() => setPanel(index)}>{label}</button>)}
+                </nav>}
                 {/* 2. Main Grid / Sections */}
-                <div className={!section ? "mw-grid dashboard-grid" : ""}>
+                <div className={!section ? "mw-grid dashboard-grid" : ""} data-month-panel={compact ? panel : undefined}>
 
                     {/* Col 1: Lifecycle */}
                     {(!section || section === 'lifecycle') && (
@@ -429,10 +443,11 @@ const MonthlyWebzine = ({ onInsertItem, section }: MonthlyWebzineProps) => {
                                     )}
                                 </div>
 
+                                {ranks.controls}
                                 <div className="ranking-container scroll-list">
-                                    {topContents.slice(0, 20).map((item: RankingItem, index: number) => (
-                                        <div key={index} className={`rank-row ${index < 3 ? 'top-tier' : ''}`}>
-                                            <div className={`rank-num ${index < 3 ? 'highlight' : ''}`}>{index + 1}</div>
+                                    {topContents.slice(ranks.start, ranks.end).map((item: RankingItem, index: number) => (
+                                        <div key={index} className={`rank-row ${ranks.start + index < 3 ? 'top-tier' : ''}`}>
+                                            <div className={`rank-num ${ranks.start + index < 3 ? 'highlight' : ''}`}>{ranks.start + index + 1}</div>
                                             <div className="rank-content">
                                                 <div className="rank-type rank-type-label" style={{ color: item.type === 'class' ? colors.class : colors.event }}>
                                                     {item.type === 'board_post' ? 'INFO' : item.type}
