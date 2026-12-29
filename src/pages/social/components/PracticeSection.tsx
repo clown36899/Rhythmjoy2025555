@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { usePracticeRooms } from "../../practice/usePracticeRooms";
 import PracticeRoomList from "../../practice/components/PracticeRoomList";
 import VenueTabBar from "../../practice/components/VenueTabBar";
 import { useModal } from "../../../hooks/useModal";
@@ -37,15 +38,13 @@ export default function PracticeSection({
     onOpenRecruit?: (group: SocialGroup) => void;
 }) {
     const [searchParams, setSearchParams] = useSearchParams();
-    const [showSearchModal, setShowSearchModal] = useState(false);
-    const [showSortModal, setShowSortModal] = useState(false);
-    const [sortBy, setSortBy] = useState<"random" | "time" | "title" | "newest">("random");
     const venueDetailModal = useModal('venueDetail');
     const venueRegistrationModal = useModal('venueRegistration');
     const [showContactModal, setShowContactModal] = useState(false);
     const [activeCategory, setActiveCategory] = useState<string>("등록단체");
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+    const { rooms, loading } = usePracticeRooms(activeCategory === "등록단체" ? null : activeCategory, refreshTrigger);
     const { user, isAdmin } = useAuth();
     const isDevAdmin = localStorage.getItem('isDevAdmin') === 'true';
     const isEffectiveAdmin = isAdmin || isDevAdmin;
@@ -185,22 +184,16 @@ export default function PracticeSection({
                 </div>
             </div>
 
-            <div style={{ display: activeCategory !== '등록단체' ? 'block' : 'none' }}>
+            {activeCategory !== '등록단체' && (
                 <div className="tab-content-fade">
                     <PracticeRoomList
                         adminType={isEffectiveAdmin ? "super" : null}
-                        showSearchModal={showSearchModal}
-                        setShowSearchModal={setShowSearchModal}
-                        showSortModal={showSortModal}
-                        setShowSortModal={setShowSortModal}
-                        sortBy={sortBy}
-                        setSortBy={setSortBy}
-                        activeCategory={activeCategory}
+                        rooms={rooms}
+                        loading={loading}
                         onVenueClick={handleVenueClick}
-                        refreshTrigger={refreshTrigger}
                     />
                 </div>
-            </div>
+            )}
 
             {/* Contact Modal */}
             {showContactModal && (

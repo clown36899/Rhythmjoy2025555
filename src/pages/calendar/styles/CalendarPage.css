@@ -56,12 +56,12 @@ html {
 }
 
 .calendar-live-shell--calendar {
-    padding-top: 138px;
+    padding-top: 93px;
 }
 
 .calendar-live-shell--list,
 .calendar-live-shell--map {
-    padding-top: 106px;
+    padding-top: 55px;
 }
 
 .calendar-live-sticky-controls {
@@ -80,32 +80,24 @@ html {
     backdrop-filter: blur(18px) saturate(145%);
 }
 
-@media (min-width: 1024px) {
-    .calendar-live-shell--calendar {
-        width: min(700px, calc(100vw - 96px));
+/* One track for the title, fixed weekday strip and seven event columns.
+   Keep the outer gutter clear of the shell's menu button. */
+@media (min-width: 721px) {
+    html:not(.kiosk-link-router-active) .calendar-shell-page {
+        --calendar-header-track-width: min(1320px, calc(100vw - 128px));
     }
 
-    .calendar-live-shell--calendar .calendar-live-sticky-controls {
-        width: min(700px, calc(100vw - 96px));
+    html:not(.kiosk-link-router-active) .calendar-shell-page .header-content-inner {
+        --calendar-header-track-width: inherit;
+    }
+
+    html:not(.kiosk-link-router-active) .calendar-shell-page :is(.calendar-live-shell, .calendar-live-sticky-controls) {
+        width: var(--calendar-header-track-width);
     }
 
     .calendar-live-shell--calendar .calendar-page-main {
         width: 100%;
-        max-width: 700px;
-    }
-}
-
-@media (min-width: 1480px) {
-    .calendar-live-shell--calendar {
-        width: min(760px, calc(100vw - 220px));
-    }
-
-    .calendar-live-shell--calendar .calendar-live-sticky-controls {
-        width: min(760px, calc(100vw - 220px));
-    }
-
-    .calendar-live-shell--calendar .calendar-page-main {
-        max-width: 760px;
+        max-width: none;
     }
 }
 
@@ -593,12 +585,12 @@ html {
     }
 
     .calendar-live-shell--calendar {
-        padding-top: 158px;
+        padding-top: 119px;
     }
 
     .calendar-live-shell--list,
     .calendar-live-shell--map {
-        padding-top: 122px;
+        padding-top: 91px;
     }
 
     .calendar-live-sticky-controls {
@@ -689,10 +681,10 @@ html {
     }
 
     .calendar-dance-scope-btn {
-        flex: 0 0 92px;
+        flex: 1 1 0;
         min-height: 38px;
         gap: 0;
-        padding: 5px 8px;
+        padding: 5px 2px;
         border-radius: 9px;
         text-align: center;
     }
@@ -788,6 +780,12 @@ html {
 }
 
 .cal-list-card {
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    border: 0;
+    background: none;
+    font: inherit;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -827,21 +825,17 @@ html {
     font-weight: 800;
     color: var(--text-primary);
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .cal-list-card__loc {
     font-size: 0.76rem;
-    color: var(--color-blue-400);
+    color: var(--bill-accent);
     margin: 0;
     display: flex;
     align-items: center;
     gap: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .cal-list-badge {
@@ -852,10 +846,21 @@ html {
     align-self: flex-start;
 }
 
-.cal-list-badge--social { background: #fef3c7; color: #92400e; }
-.cal-list-badge--class  { background: #d1fae5; color: #065f46; }
-.cal-list-badge--club   { background: #ede9fe; color: #4c1d95; }
-.cal-list-badge--event  { background: #fee2e2; color: #991b1b; }
+.cal-list-badge.list-badge--social { background: #fef3c7; color: #92400e; }
+.cal-list-badge.list-badge--class  { background: #d1fae5; color: #065f46; }
+.cal-list-badge.list-badge--club   { background: #ede9fe; color: #4c1d95; }
+.cal-list-badge.list-badge--event  { background: #fee2e2; color: #991b1b; }
+
+@media (min-width: 900px) {
+    .cal-list-group {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+    }
+
+    .cal-list-date-header {
+        grid-column: 1 / -1;
+    }
+}
 
 .cal-list-empty {
     display: flex;
@@ -925,4 +930,70 @@ html {
 }
 .calendar-dance-scope-btn:disabled span {
     display: block;
+}
+
+
+/* Match the site's two palettes, including portals opened from the calendar. */
+html:not(.kiosk-link-router-active) .calendar-page-container {
+    --cal-sample-bg: var(--bill-bg);
+    --cal-sample-panel: var(--bill-bg);
+    --cal-sample-control-bg: var(--bill-panel);
+    --cal-sample-control-soft: var(--bill-panel);
+    --cal-sample-border: var(--bill-rule);
+    --cal-sample-text: var(--bill-fg);
+    --cal-sample-muted: var(--bill-sub);
+    --cal-sample-soft: var(--bill-sub);
+    --cal-week-boundary: var(--bill-rule);
+    --cal-month-column-line: var(--bill-rule);
+}
+
+html[data-theme] .calendar-shell-page .calendar-dance-scope-btn.active {
+    background: var(--bill-current) !important;
+    border-color: var(--bill-accent) !important;
+    box-shadow: none;
+}
+
+html[data-theme] .calendar-shell-page .calendar-dance-scope-btn.active :is(strong, span) {
+    color: var(--bill-accent) !important;
+}
+
+html[data-theme] .calendar-shell-page :is(
+    .calendar-tab-btn--view.active, .calendar-header-view-switch button.active,
+    .calendar-header-today-compact, .calendar-today-header-btn--desktop,
+    .calendar-sticky-weekday-item.is-today .calendar-sticky-date-text
+) {
+    background: var(--bill-accent) !important;
+    color: var(--bill-on) !important;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+@media (min-width: 721px) {
+    .calendar-dance-scope-btn strong { font-size: 15px; }
+    .calendar-dance-scope-btn span { font-size: 12px; }
+    .calendar-dance-scope-btn { min-height: 46px; padding-block: 4px; }
+    .calendar-sticky-weekday-item { font-size: 15px; }
+    .calendar-sticky-date-text { font-size: 13px; width: 25px; flex-basis: 25px; height: 22px; }
+}
+
+@media (max-width: 420px) {
+    .calendar-shell-page .calendar-header-title-control {
+        grid-template-columns: 28px minmax(0, 1fr) 28px;
+        flex: 1;
+        padding: 0;
+    }
+    .calendar-shell-page .calendar-header-title-lockup { padding: 0; }
+    .calendar-shell-page .calendar-header-title-lockup strong { white-space: nowrap; }
+    .calendar-shell-page .calendar-header-title-lockup strong em { font-size: clamp(21px, 7vw, 28px); }
+    .calendar-shell-page .calendar-header-main-cluster { gap: 2px; }
+    .calendar-shell-page .calendar-header-menu-btn { flex-shrink: 0; }
+}
+
+@media (max-width: 359px) {
+    .calendar-shell-page .calendar-header-title-lockup strong { flex-direction: column; align-items: center; gap: 1px; }
+    .calendar-shell-page .calendar-header-title-lockup strong span { margin: 0; }
+    .calendar-shell-page .calendar-header-today-compact { padding: 0 6px; }
+    .calendar-shell-page .calendar-header-sample { gap: 2px; }
+    .calendar-dance-scope-switch { gap: 3px; }
+    .calendar-dance-scope-btn strong { font-size: 12px; }
 }

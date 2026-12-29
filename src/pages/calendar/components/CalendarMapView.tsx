@@ -332,13 +332,13 @@ export default function CalendarMapView({ danceScope = 'swing', tabFilter, onEve
             {/* 미니 달력 */}
             <div className="cmv-mini-cal">
                 <div className="cmv-cal-header">
-                    <button className="cmv-nav-btn" onClick={handlePrevMonth}>
+                    <button className="cmv-nav-btn" aria-label="지도 이전 달" onClick={handlePrevMonth}>
                         <i className="ri-arrow-left-s-line" />
                     </button>
                     <span className="cmv-cal-title">
                         {currentMonth.getFullYear()}년 {currentMonth.getMonth() + 1}월
                     </span>
-                    <button className="cmv-nav-btn" onClick={handleNextMonth}>
+                    <button className="cmv-nav-btn" aria-label="지도 다음 달" onClick={handleNextMonth}>
                         <i className="ri-arrow-right-s-line" />
                     </button>
                 </div>
@@ -353,7 +353,12 @@ export default function CalendarMapView({ danceScope = 'swing', tabFilter, onEve
                         const hasEvents = dateStr ? (eventsByDate[dateStr]?.length ?? 0) > 0 : false;
                         const col = i % 7;
                         return (
-                            <div
+                            <button
+                                type="button"
+                                disabled={!inMonth}
+                                aria-label={dateStr ?? undefined}
+                                aria-pressed={inMonth && isSelected(day)}
+                                aria-current={inMonth && isToday(day) ? 'date' : undefined}
                                 key={i}
                                 className={[
                                     'cmv-day',
@@ -375,7 +380,7 @@ export default function CalendarMapView({ danceScope = 'swing', tabFilter, onEve
                                         {hasEvents && <span className="cmv-day-dot" />}
                                     </>
                                 )}
-                            </div>
+                            </button>
                         );
                     })}
                 </div>
@@ -456,28 +461,28 @@ export default function CalendarMapView({ danceScope = 'swing', tabFilter, onEve
             {selectedDate && selectedEvents.length > 0 && (
                 <div className="cmv-event-list">
                     {selectedEvents.map(ev => (
-                        <div key={ev.id} className="cmv-event-item" onClick={() => onEventClick(ev)}>
-                            <div className="cmv-event-img">
+                        <button type="button" key={ev.id} className="cmv-event-item" onClick={() => onEventClick(ev)}>
+                            <span className="cmv-event-img">
                                 {ev.image_thumbnail || ev.image_micro || ev.image_medium || ev.image || ev.image_full
-                                    ? <img src={ev.image_thumbnail || ev.image_micro || ev.image_medium || ev.image || ev.image_full} alt={ev.title} />
-                                    : <div className="cmv-event-img--fallback"><i className="ri-calendar-event-line" /></div>
+                                    ? <img src={ev.image_thumbnail || ev.image_micro || ev.image_medium || ev.image || ev.image_full} alt="" draggable={false} />
+                                    : <span className="cmv-event-img--fallback"><i className="ri-calendar-event-line" /></span>
                                 }
-                            </div>
-                            <div className="cmv-event-info">
+                            </span>
+                            <span className="cmv-event-info">
                                 <span
                                     className="cmv-event-badge"
                                     style={{ background: `${getCategoryColor(ev.category)}20`, color: getCategoryColor(ev.category) }}
                                 >
                                     {getCategoryLabel(ev)}
                                 </span>
-                                <div className="cmv-event-title">{ev.title}</div>
-                                <div className="cmv-event-loc">
+                                <span className="cmv-event-title">{ev.title}</span>
+                                <span className="cmv-event-loc">
                                     <i className="ri-map-pin-line" />
                                     <span>{ev.venue_name || ev.location || '장소 정보 없음'}</span>
-                                </div>
-                            </div>
+                                </span>
+                            </span>
                             <i className="ri-arrow-right-s-line cmv-event-arrow" />
-                        </div>
+                        </button>
                     ))}
                 </div>
             )}

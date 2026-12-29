@@ -1,14 +1,14 @@
 .practice-page-container {
-  min-height: 100vh;
-  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  min-height: calc(100dvh - var(--app-shell-header-offset, 60px));
+  padding-bottom: 0;
   background:
     radial-gradient(circle at 90% 0%, rgba(56, 189, 248, 0.09), transparent 260px),
-    var(--page-bg, #111214);
-  color: #f8fafc;
+    var(--bg-base);
+  color: var(--text-primary);
 }
 
 .practice-main-content {
-  min-height: 100vh;
+  min-height: calc(100dvh - var(--app-shell-header-offset, 60px));
 }
 
 .practice-discovery-header {
@@ -16,7 +16,7 @@
   z-index: 20;
   padding: 18px 14px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(17, 18, 20, 0.93);
+  background: var(--bg-surface-1);
   backdrop-filter: blur(18px);
 }
 
@@ -31,7 +31,7 @@
 .practice-title-kicker {
   display: block;
   margin-bottom: 3px;
-  color: #67e8f9;
+  color: var(--bill-accent);
   font-size: 9px;
   font-weight: 950;
   letter-spacing: 0.14em;
@@ -39,7 +39,7 @@
 
 .practice-title-row h1 {
   margin: 0;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 23px;
   font-weight: 950;
   line-height: 1.1;
@@ -54,7 +54,7 @@
   border: 1px solid rgba(103, 232, 249, 0.2);
   border-radius: 999px;
   background: rgba(34, 211, 238, 0.09);
-  color: #a5f3fc;
+  color: var(--bill-accent);
   font-size: 11px;
   font-weight: 900;
 }
@@ -75,7 +75,7 @@
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.055);
-  color: #8b98aa;
+  color: var(--text-secondary);
   transition: border-color 150ms ease, background 150ms ease;
 }
 
@@ -85,7 +85,7 @@
 }
 
 .practice-search-box > i {
-  color: #7dd3fc;
+  color: var(--bill-accent);
   font-size: 18px;
 }
 
@@ -96,14 +96,14 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #f8fafc;
+  color: var(--text-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
 }
 
 .practice-search-box input::placeholder {
-  color: #778295;
+  color: var(--text-secondary);
 }
 
 .practice-search-box input::-webkit-search-cancel-button {
@@ -117,7 +117,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #7e8a9b;
+  color: var(--text-secondary);
   cursor: pointer;
   place-items: center;
 }
@@ -137,7 +137,7 @@
   padding: 3px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 11px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--border-subtle);
 }
 
 .practice-view-toggle button {
@@ -150,7 +150,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #8f9bad;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 12px;
   font-weight: 850;
@@ -158,8 +158,8 @@
 }
 
 .practice-view-toggle button.active {
-  background: linear-gradient(135deg, #0891b2, #2563eb);
-  color: #fff;
+  background: var(--bill-accent);
+  color: var(--bill-on);
   box-shadow: 0 5px 12px rgba(8, 145, 178, 0.22);
 }
 
@@ -169,8 +169,8 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   outline: 0;
-  background: #1b1e24;
-  color: #cbd5e1;
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -191,10 +191,10 @@
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border-primary);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.035);
-  color: #95a1b2;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 11px;
   font-weight: 850;
@@ -204,11 +204,11 @@
 .practice-region-filter button.active {
   border-color: rgba(103, 232, 249, 0.35);
   background: rgba(34, 211, 238, 0.12);
-  color: #a5f3fc;
+  color: var(--bill-accent);
 }
 
 .practice-map-section {
-  padding: 14px 14px calc(180px + env(safe-area-inset-bottom));
+  padding: 14px 14px calc(var(--bill-dock) + 12px);
 }
 
 .practice-map-section .vmv-wrapper {
@@ -225,7 +225,7 @@
   justify-content: center;
   gap: 5px;
   margin: 10px 0 0;
-  color: #8491a3;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 750;
   text-align: center;
@@ -238,7 +238,7 @@
   align-content: center;
   justify-items: center;
   gap: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 800;
   text-align: center;
@@ -248,18 +248,18 @@
   width: 34px;
   height: 34px;
   border: 3px solid rgba(125, 211, 252, 0.16);
-  border-top-color: #38bdf8;
+  border-top-color: var(--bill-accent);
   border-radius: 999px;
   animation: practice-spin 800ms linear infinite;
 }
 
 .practice-empty-search > i {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 40px;
 }
 
 .practice-empty-search strong {
-  color: #dbe4f0;
+  color: var(--text-primary);
 }
 
 .practice-empty-search button {
@@ -268,7 +268,7 @@
   border: 1px solid rgba(125, 211, 252, 0.3);
   border-radius: 10px;
   background: rgba(56, 189, 248, 0.12);
-  color: #bae6fd;
+  color: var(--bill-accent);
   cursor: pointer;
   font-weight: 850;
 }
@@ -322,4 +322,24 @@
   .practice-loading span {
     animation-duration: 1.6s;
   }
+}
+
+.practice-discovery-header .practice-search-box,
+.practice-discovery-header .practice-sort-select { background: var(--bill-panel); border-color: var(--bill-rule); }
+.practice-discovery-header .practice-region-filter button.active { background: var(--bill-current); border-color: var(--bill-accent); }
+.practice-discovery-header .practice-view-toggle { background: var(--bill-panel); }
+.practice-main-content .prl-card-heading h2 { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.practice-main-content .prl-card-address span { white-space: normal; overflow-wrap: anywhere; }
+@media(min-width:960px){
+  .practice-main-content { max-width:1440px; margin-inline:auto; }
+  .practice-discovery-header {
+    display:grid; grid-template-columns:minmax(260px,1fr) minmax(320px,1.2fr) minmax(260px,1fr);
+    align-items:center; gap:8px 20px; padding-block:12px;
+  }
+  .practice-title-row { grid-column:1; grid-row:1; }
+  .practice-discovery-header .venue-tab-bar { grid-column:1; grid-row:2; margin:0; }
+  .practice-discovery-header .practice-search-box { grid-column:2; grid-row:1; margin:0; }
+  .practice-discovery-header .practice-control-row { grid-column:3; grid-row:1; margin:0; }
+  .practice-discovery-header .practice-region-filter { grid-column:2 / -1; grid-row:2; margin:0; }
+  .practice-main-content .prl-grid { grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); }
 }

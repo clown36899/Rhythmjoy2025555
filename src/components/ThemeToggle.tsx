@@ -6,7 +6,6 @@ import '../styles/components/ThemeToggle.css';
 
 /**
  * Header Theme Toggle Button
- * 임시로 관리자만 볼 수 있도록 제한 (화이트 모드 테스트 중)
  */
 export const ThemeToggle: React.FC = () => {
     const { theme, toggleTheme } = useTheme();

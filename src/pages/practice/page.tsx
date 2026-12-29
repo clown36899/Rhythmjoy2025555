@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { cafe24 } from "../../lib/cafe24Client";
+import { usePracticeRooms } from "./usePracticeRooms";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSetPageAction } from "../../contexts/PageActionContext";
 import { useModal } from "../../hooks/useModal";
-import PracticeRoomList, { type PracticeRoom } from "./components/PracticeRoomList";
+import PracticeRoomList from "./components/PracticeRoomList";
 import VenueMapView from "./components/VenueMapView";
 import VenueTabBar from "./components/VenueTabBar";
 import { getVenueDirectUrl } from "./utils/venueLinks";
@@ -28,9 +28,8 @@ const isSeoulAddress = (address?: string | null) => (
 export default function PracticeRoomsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeCategory = searchParams.get("category") || "연습실";
-  const [rooms, setRooms] = useState<PracticeRoom[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const { rooms, loading } = usePracticeRooms(activeCategory, refreshTrigger);
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [sortBy, setSortBy] = useState<SortMode>("recommended");
@@ -39,42 +38,6 @@ export default function PracticeRoomsPage() {
   const { open: openVenueRegistrationModal } = useModal("venueRegistration");
   const { user, isAdmin } = useAuth();
   const isEffectiveAdmin = isAdmin || localStorage.getItem("isDevAdmin") === "true";
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchRooms = async () => {
-      setLoading(true);
-      try {
-        const { data, error } = await cafe24
-          .from("venues")
-          .select("*")
-          .eq("category", activeCategory)
-          .eq("is_active", true)
-          .order("display_order", { ascending: true });
-
-        if (error) throw error;
-        if (cancelled) return;
-
-        setRooms((data ?? []).map((room) => ({
-          ...room,
-          images: typeof room.images === "string"
-            ? (() => {
-                try { return JSON.parse(room.images); } catch { return []; }
-              })()
-            : (room.images ?? []),
-        })) as PracticeRoom[]);
-      } catch (error) {
-        console.error("Failed to load practice rooms:", error);
-        if (!cancelled) setRooms([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    void fetchRooms();
-    return () => { cancelled = true; };
-  }, [activeCategory, refreshTrigger]);
 
   const categoryRooms = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLocaleLowerCase("ko-KR");

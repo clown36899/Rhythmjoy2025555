@@ -3,6 +3,7 @@ import { useLocation, useNavigate, Outlet, useSearchParams } from 'react-router-
 import { useAuth } from '../contexts/AuthContext';
 import { useModal } from '../hooks/useModal';
 import { usePageAction } from '../contexts/PageActionContext';
+import { ThemeToggle } from '../components/ThemeToggle';
 import SideDrawer from '../components/SideDrawer';
 import { useTranslation } from 'react-i18next';
 import { logUserInteraction } from '../lib/analytics';
@@ -720,6 +721,7 @@ export const MobileShell: React.FC = () => {
             )}
 
             <div className="header-right-buttons">
+              {!isEventsPage && <ThemeToggle />}
               {isCalendarPage && (
                 <button
                   type="button"

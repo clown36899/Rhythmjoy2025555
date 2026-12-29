@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { getCalendarTodayDateKey, isEventShownOnCalendarDate } from '../../../utils/calendarEventVisibility';
 import { getCalendarSocialDisplayText, getCalendarSocialSourceInfo, isCalendarSocialLikeEvent } from '../../calendar/utils/calendarEventKind';
+import { getLightweightEventImage } from '../../../utils/getEventThumbnail';
 import { toMapSafeVenueName } from '../../../utils/venueNormalization.mjs';
 import type { Event } from '../utils/eventListUtils';
 
@@ -115,7 +116,10 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         const node = table.current;
         if (!node || typeof ResizeObserver !== 'function') return;
         const observer = new ResizeObserver(([entry]) => {
-            setLimit(Math.max(2, Math.min(12, Math.floor((entry.contentRect.height - 34) / 26))));
+            const { height, width } = entry.contentRect;
+            const header = parseFloat(getComputedStyle(node).gridTemplateRows) || 34;
+            const row = width >= 420 ? 38 : 26;
+            setLimit(Math.max(2, Math.min(12, Math.floor((height - header) / row))));
         });
         observer.observe(node);
         return () => observer.disconnect();
@@ -163,15 +167,21 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
                 {cells.map((items, i) => {
                     const state = items.length === 1 ? stateOf(items[0]) : null;
                     const text = state?.text || (items.length ? items.length + '건' : '미등록');
+                    const thumbnail = state?.tone === 'notice' ? getLightweightEventImage(items[0]) : undefined;
+                    const dj = state?.text.startsWith('DJ ') ? state.text.slice(3) : '';
                     return <button type="button" disabled={!items.length} key={dates[i]}
                         className={(state?.tone ?? '') + (selected === dates[i] ? ' selected' : '')}
                         aria-label={venue + ' ' + weekdays[i] + '요일 ' + text}
+                        title={items.length ? text : undefined}
                         onClick={() => {
                             setSelected(dates[i]);
                             if (items.length === 1) onEventClick(items[0]);
                             else setSelection({ date: dates[i], title: venue, items });
                         }}>
-                        {state?.symbol ?? (items.length ? items.length + '건' : '')}
+                        {thumbnail && <img key={thumbnail} alt="" draggable={false} decoding="async" src={thumbnail}
+                            onError={event => { event.currentTarget.hidden = true; }} />}
+                        <span className="bill-mark">{state?.symbol ?? (items.length ? items.length + '건' : '')}</span>
+                        {dj && dj.length <= 4 && <span className="bill-dj">{dj}</span>}
                     </button>;
                 })}
             </React.Fragment>)}

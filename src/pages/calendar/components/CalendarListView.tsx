@@ -161,7 +161,7 @@ export default function CalendarListView({ events, socialSchedules, tabFilter, d
                         const { label, cls } = getCategoryLabel(e);
                         const place = getPlaceText(e);
                         return (
-                            <div
+                            <button type="button"
                                 key={e.id}
                                 className="cal-list-card"
                                 onClick={() => onEventClick(e)}
@@ -170,18 +170,19 @@ export default function CalendarListView({ events, socialSchedules, tabFilter, d
                                     <img
                                         className="cal-list-card__img"
                                         src={thumb}
-                                        alt={e.title}
+                                        alt=""
+                                        draggable={false}
                                         loading="lazy"
                                     />
                                 )}
-                                <div className="cal-list-card__body">
-                                    <p className="cal-list-card__loc">
+                                <span className="cal-list-card__body">
+                                    <span className="cal-list-card__loc">
                                         <i className="ri-map-pin-line" />{place}
-                                    </p>
-                                    <p className="cal-list-card__title">{e.title}</p>
+                                    </span>
+                                    <span className="cal-list-card__title">{e.title}</span>
                                     <span className={`cal-list-badge ${cls}`}>{label}</span>
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                         );
                     })}
                 </div>

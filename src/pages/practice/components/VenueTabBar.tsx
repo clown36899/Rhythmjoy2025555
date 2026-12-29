@@ -1,5 +1,5 @@
 import './VenueTabBar.css';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { cafe24 } from '../../../lib/cafe24Client';
 
 export type VenueCategory = string;
@@ -20,10 +20,6 @@ interface VenueCategoryData {
 export default function VenueTabBar({ activeCategory, onCategoryChange, prefixCategories = [], excludeCategories = [] }: VenueTabBarProps) {
     const [categories, setCategories] = useState<VenueCategoryData[]>([]);
     const [loading, setLoading] = useState(true);
-    const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-    const scrollerRef = useRef<HTMLDivElement | null>(null);
-    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
-
     useEffect(() => {
         loadCategories();
     }, []);
@@ -41,7 +37,10 @@ export default function VenueTabBar({ activeCategory, onCategoryChange, prefixCa
 
             if (data) {
                 // Get unique categories from DB
-                const dbCategories = Array.from(new Set(data.map(v => v.category)));
+                const dbCategories = new Set<string>();
+                for (const row of data) {
+                    if (typeof row.category === 'string' && row.category.trim()) dbCategories.add(row.category);
+                }
 
                 // Keep the standard venue categories available even before their first record.
                 const defaultCategories = ['연습실', '스윙바', '살사바'];
@@ -88,26 +87,6 @@ export default function VenueTabBar({ activeCategory, onCategoryChange, prefixCa
         }
     };
 
-    // Update indicator position when active category changes
-    useEffect(() => {
-        const activeIndex = categories.findIndex(cat => cat.id === activeCategory);
-        if (activeIndex !== -1 && tabRefs.current[activeIndex] && scrollerRef.current) {
-            const activeTab = tabRefs.current[activeIndex];
-            const left = activeTab.offsetLeft;
-            const width = activeTab.offsetWidth;
-            setIndicatorStyle({ left, width });
-
-            // Scroll functionality removed to prevent screen jumping
-            /*
-            activeTab.scrollIntoView({
-                behavior: 'smooth',
-                block: 'nearest',
-                inline: 'center'
-            });
-            */
-        }
-    }, [activeCategory, categories]);
-
     if (loading) {
         return (
             <div className="venue-tab-bar">
@@ -120,11 +99,10 @@ export default function VenueTabBar({ activeCategory, onCategoryChange, prefixCa
 
     return (
         <div className="venue-tab-bar">
-            <div className="venue-tab-scroller" ref={scrollerRef} role="tablist">
-                {categories.filter(cat => !excludeCategories.includes(cat.id)).map((cat, index) => (
+            <div className="venue-tab-scroller" role="tablist">
+                {categories.filter(cat => !excludeCategories.includes(cat.id)).map(cat => (
                     <button
                         key={cat.id}
-                        ref={el => { tabRefs.current[index] = el; }}
                         className={`venue-tab-item ${activeCategory === cat.id ? 'active' : ''}`}
                         onClick={() => onCategoryChange(cat.id as VenueCategory)}
                         role="tab"
@@ -135,13 +113,6 @@ export default function VenueTabBar({ activeCategory, onCategoryChange, prefixCa
                         <span className="venue-tab-label">{cat.label}</span>
                     </button>
                 ))}
-                <div
-                    className="venue-tab-indicator"
-                    style={{
-                        transform: `translateX(${indicatorStyle.left}px)`,
-                        width: `${indicatorStyle.width}px`
-                    }}
-                />
             </div>
         </div>
     );

@@ -293,7 +293,7 @@ export default function CalendarPage() {
         const updateScrollDateLabel = () => {
             frame = 0;
             const stickyWeekdays = document.querySelector('.calendar-sticky-weekdays');
-            const cells = Array.from(document.querySelectorAll<HTMLElement>('.calendar-cell-fullscreen[data-date]'));
+            const cells = Array.from(document.querySelectorAll<HTMLElement>('[data-active-month="true"] .calendar-cell-fullscreen[data-date]'));
             const stickyRect = getSafeRect(stickyWeekdays);
             if (!stickyRect || cells.length === 0) return;
 
@@ -1385,7 +1385,7 @@ export default function CalendarPage() {
 
                 <div
                     className="calendar-page-main"
-                    style={{ minHeight: calendarMetrics.totalHeight, display: (displayMode === 'list' || displayMode === 'map') ? 'none' : undefined }}
+                    style={{ minHeight: isLoading ? calendarMetrics.totalHeight : undefined, display: (displayMode === 'list' || displayMode === 'map') ? 'none' : undefined }}
                 >
                     <FullEventCalendar
                         currentMonth={currentMonth}

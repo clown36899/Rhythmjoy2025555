@@ -8,7 +8,7 @@ declare global {
 interface Venue {
     id: string;
     name: string;
-    address: string;
+    address?: string | null;
     images?: any;
 }
 

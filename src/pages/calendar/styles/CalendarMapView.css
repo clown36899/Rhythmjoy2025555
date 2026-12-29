@@ -72,6 +72,8 @@
 }
 
 .cmv-day {
+    padding: 0;
+    background: transparent;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -104,21 +106,10 @@
 .cmv-day--sun .cmv-day-num { color: #ef4444; }
 .cmv-day--sat .cmv-day-num { color: #3b82f6; }
 
-.cmv-day--today .cmv-day-num {
-    background: var(--color-blue-500);
-    color: #fff;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-}
-
-.cmv-day--selected:not(.cmv-day--today) .cmv-day-num {
-    background: var(--color-blue-500);
-    color: #ffffff;
+.cmv-day--today .cmv-day-num,
+.cmv-day--selected .cmv-day-num {
+    background: var(--bill-accent);
+    color: var(--bill-on);
     border-radius: 50%;
     width: 24px;
     height: 24px;
@@ -136,9 +127,16 @@
     flex-shrink: 0;
 }
 
-.cmv-day--today .cmv-day-dot,
-.cmv-day--selected .cmv-day-dot {
-    background: #fff;
+.cmv-day--today:not(.cmv-day--selected) .cmv-day-num {
+    background: transparent;
+    color: var(--bill-accent);
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* theme-completion sets today's text to white even on a light panel. */
+html[data-theme="light"] .calendar-page-container .cmv-day--today:not(.cmv-day--selected) .cmv-day-num {
+    color: var(--bill-accent) !important;
+    -webkit-text-fill-color: currentColor !important;
 }
 
 /* ── 지도 섹션 ─────────────────────────── */
@@ -340,6 +338,9 @@
 }
 
 .cmv-event-item {
+    text-align: left;
+    min-width: 0;
+    font: inherit;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -396,9 +397,7 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .cmv-event-loc {
@@ -407,13 +406,24 @@
     display: flex;
     align-items: center;
     gap: 3px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .cmv-event-arrow {
     color: var(--text-tertiary);
     font-size: 18px;
     flex-shrink: 0;
+}
+
+@media (min-width: 900px) {
+    .cmv-root {
+        max-width: none;
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .cmv-event-list {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    }
 }

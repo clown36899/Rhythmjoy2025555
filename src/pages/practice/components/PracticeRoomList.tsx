@@ -24,8 +24,8 @@ interface PracticeRoomListProps {
   adminType?: "super" | "sub" | null;
   rooms: PracticeRoom[];
   loading: boolean;
-  hasActiveFilter: boolean;
-  onClearFilters: () => void;
+  hasActiveFilter?: boolean;
+  onClearFilters?: () => void;
   onVenueClick: (venueId: string, directUrl?: string) => void;
 }
 
@@ -118,7 +118,7 @@ export default function PracticeRoomList({
       <div className="prl-empty-state">
         <i className="ri-search-eye-line" aria-hidden="true" />
         <strong>{hasActiveFilter ? "검색 결과가 없습니다" : "등록된 연습실이 없습니다"}</strong>
-        {hasActiveFilter ? (
+        {hasActiveFilter && onClearFilters ? (
           <button type="button" onClick={onClearFilters}>필터 초기화</button>
         ) : adminType === "super" ? (
           <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("practiceRoomRegister"))}>

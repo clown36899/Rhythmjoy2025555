@@ -27,3 +27,11 @@
 .header-theme-btn .ri-moon-line {
     color: var(--text-primary);
 }
+
+/* On compact headers the existing drawer provides the same action. */
+@media(max-width:760px){
+  .calendar-shell-page .header-theme-btn {display:none}
+}
+@media(max-width:359px){
+  .shell-header .header-theme-btn {display:none}
+}

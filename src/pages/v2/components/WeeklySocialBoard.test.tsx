@@ -30,7 +30,7 @@ describe('weekly social board', () => {
         const records = [
             { ...venue, id: 'regular-social:neo:' + dates[0], date: dates[0] },
             { ...venue, id: 2, date: dates[1], genre: '휴무' },
-            { ...venue, id: 3, date: dates[2] },
+            { ...venue, id: 3, date: dates[2], image_micro: '/poster-small.webp', dj_name: '후안' },
         ] as Event[];
         const open = vi.fn();
         const { getByLabelText, getByRole } = render(<MemoryRouter>
@@ -39,7 +39,13 @@ describe('weekly social board', () => {
         expect(getByRole('link', { name: '내 즐겨찾기' })).toHaveAttribute('href', '/?view=favorites&dance=swing');
         expect(getByLabelText(/해피홀 월요일/)).toHaveTextContent('?');
         expect(getByLabelText(/해피홀 화요일/)).toHaveTextContent('쉼');
-        expect(getByLabelText(/해피홀 수요일/)).toHaveTextContent('●');
+        const notice = getByLabelText(/해피홀 수요일 DJ 후안/);
+        expect(notice).toHaveTextContent('후안');
+        const poster = notice.querySelector('img')!;
+        expect(poster).toHaveAttribute('draggable', 'false');
+        fireEvent.error(poster);
+        expect(poster).not.toBeVisible();
+        expect(notice).toHaveTextContent('●');
         expect(getByLabelText(/해피홀 목요일 미등록/)).toBeDisabled();
         for (const day of ['월', '화', '수', '목']) {
             fireEvent.click(getByLabelText(new RegExp('해피홀 ' + day + '요일')));

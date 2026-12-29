@@ -39,7 +39,11 @@
 .bill-ad-header>div:last-child button:first-child{padding:0 7px;font-size:12px;border-radius:9px}
 .bill-ad-header .ri-arrow-right-s-line{font-size:inherit}
 .bill-orbit{flex:1;min-height:0;position:relative;isolation:isolate;touch-action:pan-y}
-.bill-orbit::before{content:'';position:absolute;inset:16% 10% 14%;border:1px solid var(--bill-rule);border-radius:50%}
+.bill-orbit::before{
+  content:'';position:absolute;inset:6% 7%;border-radius:50%;pointer-events:none;
+  background:repeating-radial-gradient(ellipse closest-side,var(--bill-rule) 0 .5px,transparent .6px 6px);
+  opacity:.5;mask-image:radial-gradient(ellipse closest-side,transparent 0 14%,black 16% 80%,transparent)
+}
 .bill-orbit button{position:absolute;left:0;top:0;background:var(--bill-panel);border-radius:7px;overflow:hidden;box-shadow:0 3px 9px #0004,0 0 0 1px var(--bill-rule);touch-action:pan-y}
 .bill-orbit img{pointer-events:none;display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
 .bill-text{display:grid;gap:5px;align-content:center;padding:6%;height:100%;text-align:left;word-break:break-word;background:var(--bill-current);font-size:12px}
@@ -61,7 +65,7 @@
 .bill-legend button{font-weight:750;color:var(--bill-accent);min-height:25px}
 .bill-legend small{display:flex;gap:10px;color:var(--bill-sub);font-size:12px}
 .bill-grid{flex:1;min-height:0;display:grid;grid-template-columns:2.9fr repeat(7,minmax(0,1fr));grid-template-rows:34px;grid-auto-rows:minmax(0,1fr);gap:2px}
-.bill-grid strong{align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.bill-grid strong{align-self:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.05;font-size:clamp(11px,3vw,13px)}
 .bill-grid button{font-size:13px;min-height:0;line-height:1.1;border-bottom:1px solid var(--bill-rule);font-weight:750}
 .bill-grid .bill-day{color:var(--bill-sub);border:none;font-size:12px}
 .bill-day b{display:block}
@@ -130,7 +134,7 @@
   .bill-regions button,.bill-week a,.bill-week button,.bill-week button:nth-child(4){font-size:12px;min-height:28px;padding:0 5px}
   .bill-week strong,.bill-legend strong{font-size:15px}
   .bill-legend small{font-size:11px;gap:6px}
-  .bill-grid strong{font-size:12px}
+  .bill-grid strong{font-size:11px}
   .bill-shortcuts button{font-size:11px}
 }
 @container poster (max-width:355px){
@@ -187,4 +191,27 @@
   }
   .bill-tools select {font-size:15px;height:38px;width:82px}
   .bill-tools button {height:40px;width:42px;font-size:23px}
+}
+
+.bill-grid button:not(.bill-day){
+  display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;border-radius:6px;
+}
+.bill-grid .notice img{width:80%;height:82%;max-width:50px;max-height:56px;object-fit:contain;border-radius:4px;pointer-events:none}
+.bill-grid .notice img:not([hidden])+.bill-mark,.bill-grid .bill-dj{display:none}
+.bill-grid .guide .bill-mark{
+  background:color-mix(in srgb,var(--bill-guide) 10%,transparent);
+  border-radius:50%;width:1.35em;line-height:1.35
+}
+.bill-grid .closed .bill-mark{background:color-mix(in srgb,var(--bill-off) 13%,transparent);border-radius:5px;padding:3px}
+@media(min-width:900px) and (min-height:550px){
+  .bill-board{padding:12px 16px;background:color-mix(in srgb,var(--bill-panel) 40%,var(--bill-bg));border-radius:20px}
+  .bill-grid strong{font-weight:650}
+  .bill-ad-header strong:before{
+    content:'';display:inline-block;width:.65em;height:.65em;border-radius:50%;margin-right:8px;
+    background:var(--bill-accent);box-shadow:inset 0 0 0 .2em var(--bill-current);outline:1px solid var(--bill-accent)
+  }
+}
+@media(min-width:1180px) and (min-height:600px){
+  .bill-grid .notice:has(.bill-dj) img{max-width:40%}
+  .bill-grid .bill-dj{display:block;font-size:13px;max-width:4em;line-height:1.15;overflow-wrap:anywhere}
 }

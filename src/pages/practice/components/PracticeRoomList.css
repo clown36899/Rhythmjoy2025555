@@ -1,5 +1,5 @@
 .prl-main-container {
-  padding: 14px 14px calc(180px + env(safe-area-inset-bottom));
+  padding: 14px 14px calc(var(--bill-dock) + 12px);
 }
 
 .prl-grid {
@@ -12,12 +12,12 @@
   grid-template-columns: 112px minmax(0, 1fr);
   min-height: 112px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border-primary);
   border-radius: 16px;
   background:
-    linear-gradient(135deg, rgba(42, 47, 57, 0.96), rgba(24, 26, 32, 0.98));
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
-  color: #f8fafc;
+    var(--bg-surface-1);
+  box-shadow: 0 3px 10px var(--border-subtle);
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
   touch-action: manipulation;
@@ -28,13 +28,13 @@
 }
 
 .prl-card:focus-visible {
-  border-color: #7dd3fc;
+  border-color: var(--bill-accent);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
 }
 
 .prl-card:active {
   transform: scale(0.985);
-  background: linear-gradient(135deg, rgba(48, 55, 68, 0.98), rgba(27, 30, 37, 0.98));
+  background: var(--bill-current);
 }
 
 .prl-card-image-wrapper {
@@ -42,7 +42,7 @@
   min-width: 0;
   min-height: 112px;
   overflow: hidden;
-  background: #111827;
+  background: var(--bg-surface-2);
   place-items: center;
   pointer-events: none;
 }
@@ -87,7 +87,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-size: 16px;
   font-weight: 900;
   line-height: 1.2;
@@ -105,7 +105,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.055);
-  color: #cbd5e1;
+  color: var(--text-primary);
   cursor: pointer;
   place-items: center;
   touch-action: manipulation;
@@ -114,7 +114,7 @@
 .prl-favorite-btn.is-active {
   border-color: rgba(250, 204, 21, 0.28);
   background: rgba(250, 204, 21, 0.12);
-  color: #facc15;
+  color: var(--bill-guide);
 }
 
 .prl-card-address {
@@ -123,14 +123,14 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  color: #aeb8c8;
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 700;
 }
 
 .prl-card-address i {
   flex: 0 0 auto;
-  color: #7dd3fc;
+  color: var(--bill-accent);
   font-size: 13px;
 }
 
@@ -147,7 +147,7 @@
   max-width: 100%;
   align-items: center;
   gap: 4px;
-  color: #67e8f9;
+  color: var(--bill-accent);
   font-size: 11px;
   font-weight: 900;
 }
@@ -160,7 +160,7 @@
   justify-items: center;
   gap: 12px;
   padding: 32px 18px 180px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   text-align: center;
 }
 
@@ -174,18 +174,18 @@
   width: 34px;
   height: 34px;
   border: 3px solid rgba(125, 211, 252, 0.16);
-  border-top-color: #38bdf8;
+  border-top-color: var(--bill-accent);
   border-radius: 999px;
   animation: prl-spin 800ms linear infinite;
 }
 
 .prl-empty-state > i {
-  color: #64748b;
+  color: var(--text-secondary);
   font-size: 38px;
 }
 
 .prl-empty-state strong {
-  color: #dbe4f0;
+  color: var(--text-primary);
   font-size: 15px;
 }
 
@@ -195,7 +195,7 @@
   border: 1px solid rgba(125, 211, 252, 0.3);
   border-radius: 10px;
   background: rgba(56, 189, 248, 0.12);
-  color: #bae6fd;
+  color: var(--bill-accent);
   cursor: pointer;
   font-weight: 850;
 }

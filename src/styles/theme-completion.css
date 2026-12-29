@@ -1322,3 +1322,14 @@ html[data-theme="light"] .home-neb-standard-layout .NEB-activeSummaryMeta small 
 html[data-theme="light"] .home-neb-standard-layout .NEB-activeSummaryMeta i {
   color: #111827 !important;
 }
+
+html[data-theme="light"] .header-translate-btn.is-korean .en-char,
+html[data-theme="light"] .header-translate-btn.is-english .ko-char {
+  color: var(--bill-accent);
+  text-shadow: none;
+}
+html[data-theme="light"] .shell-header .header-notification-btn:not(.has-unread) {
+  color: var(--bill-fg);
+  background: var(--bg-surface-1);
+  border: 1px solid var(--bill-rule);
+}
