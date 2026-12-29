@@ -71,7 +71,9 @@ function safeSegment(value, fallback = 'file') {
   return String(value || fallback)
     .normalize('NFKD')
     .replace(/[^a-z0-9._-]+/gi, '-')
-    .replace(/^-+|-+$/g, '')
+    // A Korean-only name such as "스온캠.jpg" reduces to ".jpg"; a leading dot
+    // would make a hidden file that the static server refuses to serve.
+    .replace(/^[-.]+|[-.]+$/g, '')
     .slice(0, 90) || fallback;
 }
 
