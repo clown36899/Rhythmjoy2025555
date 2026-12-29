@@ -9,7 +9,7 @@ import { automaticSocialCollectionEnabled, isAutomaticCollectionActivityEnabled,
 import { isNaverAdministrativeNoticeText, naverScheduleOverviewPriority, readNaverArticleListDocument } from './benefit-search-utils.mjs';
 import { normalizeSourceUrl } from './candidate-utils.mjs';
 import { alignYearlessDatesToPublication, isCollectableDate, extractDatedDjSections, extractIndependentSocialDateSections,
-  mergeSocialScheduleFallbacks } from './candidate-utils.mjs';
+  mergeSocialScheduleFallbacks, extractNeoWeeklyClosureDates, extractNeoWeeklySocialSchedule, extractExpectedAutomaticSocialDates } from './candidate-utils.mjs';
 import { stripRepeatedDjContext, stripNaverCafeMemberPrefix, filterDeadlineOnlyEventDates, prepareCandidate, buildCafe24Payload, toMapSafeVenueName, extractExplicitClosureDates, resolveSourceVenueEvidence } from './candidate-utils.mjs';
 import {
   buildIngestionProgressState, completedDocumentKeys, ingestionItemKey,
@@ -220,6 +220,37 @@ it('reads the last successful and current social DJs without accepting OCR fee h
   expect(h.inferVenueDetails(monthly, source)).toEqual({ venue: '봉천살롱', provenance: 'source_registry' });
   expect(h.inferDjs('10월 6일 (화)\nDJ 후안')).toEqual(['후안']);
   expect(h.inferVenueDetails(`${monthly}\n장소: 루나`, source)).toEqual({ venue: '루나', provenance: 'source_text' });
+});
+
+it('matches both adjacent Neo dates, including a poster without the Friday/Sunday caption labels', () => {
+  const today = '2026-12-29';
+  const h = nativeContext({ today, alignYearlessDatesToPublication, extractNeoWeeklySocialSchedule, isCollectableDate });
+  vm.runInContext(functions(['compactText', 'socialDayTitle', 'extractSocialScheduleItems']), h);
+  const source = findSourceById('neo_swing');
+  const schedule = text => h.extractSocialScheduleItems(text, source, '', today);
+  const summary = text => schedule(text).map(item => [item.date, item.djs[0]]);
+  const expected = [['2027-01-01', 'TC'], ['2027-01-03', '달로']];
+  const caption = '위클리 네오 금햅 DJ TC 일햅 DJ 달로 1월 1일 (금)\n1월 3일 (일)';
+  const poster = '위클리 네오 1월 1주차\n1월 1일 (금) DJ TC 출빠 이벤트\n1월 3일 (일) DJ 달로 143기 시작\n해피홀';
+  const classBreak = poster.replace('143기 시작', '강습 휴무');
+  expect(extractNeoWeeklyClosureDates({ text: classBreak, today })).toEqual([]);
+  expect(extractNeoWeeklyClosureDates({ text: poster.replace('DJ 달로', '소셜 휴무'), today })).toEqual(['2027-01-03']);
+  for (const text of [caption, caption.replace('(금)', '(금),'), poster, classBreak, caption + '\n' + poster]) {
+    expect(summary(text)).toEqual(expected);
+    expect(extractExpectedAutomaticSocialDates({ text, today })).toEqual(expected.map(([date]) => date));
+    const sessions = schedule(text);
+    expect(sessions[0].aiEvidenceText).not.toContain('달로');
+    expect(sessions[1].aiEvidenceText).not.toContain('TC');
+  }
+  for (const invalid of [
+    poster.replace('(일)', '(월)'),
+    poster.replace('DJ 달로', '소셜 휴무'),
+    caption.replace('1월 3일 (일)', '경품 식사권 (1월 3일까지 사용)'),
+    caption + '\n일햅 DJ 다른이',
+    caption + '\n' + poster.replace('DJ 달로', 'DJ 다른이'),
+  ]) expect(summary(invalid)).toEqual(expected.slice(0, 1));
+  h.today = '2027-01-02';
+  expect(summary(poster)).toEqual(expected.slice(1));
 });
 
 it('keeps each dated DJ line and holds a venue mismatch without dropping the correct next occurrence', () => {

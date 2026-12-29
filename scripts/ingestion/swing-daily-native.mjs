@@ -1093,8 +1093,8 @@ function explicitDateListEvidence(text = '', date = '') {
 
 function extractSocialScheduleItems(text = '', source, title = '', publishedAt = '') {
   const raw = compactText(text);
-  if (source?.id === 'neo_swing' && /위클리\s*네오/i.test(raw)) {
-    return extractNeoWeeklySocialSchedule({ text: raw, today }).flatMap((item) => {
+  if (source?.id === 'neo_swing' && /위클리\s*네오|(?:금|일)\s*햅\s*(?:D\s*J|디제이)/i.test(raw)) {
+    return extractNeoWeeklySocialSchedule({ text, today }).flatMap((item) => {
       const [date] = alignYearlessDatesToPublication([item.date], raw, publishedAt);
       if (!isCollectableDate(date, { today })) return [];
       return [{
@@ -1197,7 +1197,7 @@ function extractDatedDjSocialItems(raw = '', source, publishedAt = '') {
 }
 
 function dayLabelFromISO(date = '') {
-  const index = new Date(`${date}T00:00:00+09:00`).getDay();
+  const index = new Date(`${date}T00:00:00Z`).getUTCDay();
   return ['일', '월', '화', '수', '목', '금', '토'][index] || '';
 }
 

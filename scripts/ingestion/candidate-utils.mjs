@@ -604,7 +604,7 @@ function isoDateForIngestion(year, month, day) {
 }
 
 function weekdayLabelForDate(date = '') {
-  const index = new Date(`${date}T00:00:00+09:00`).getDay();
+  const index = new Date(`${date}T00:00:00Z`).getUTCDay();
   return ['일', '월', '화', '수', '목', '금', '토'][index] || '';
 }
 
@@ -702,48 +702,32 @@ export function selectSourceOrderedPosterUrls(images = [], limit = 3) {
     .slice(0, max);
 }
 
-/**
- * Extract date-scoped DJ sections from weekly social notices. This deliberately
- * ignores time expressions and leaves DJ-name cleanup to the source collector.
- */
-export function extractDatedDjSections({
-  text = '',
-  today = todayISO(),
-} = {}) {
-  const raw = String(text || '')
-    .normalize('NFKC')
-    .replace(/[^\S\r\n]+/g, ' ')
-    .trim();
-  if (!/(?<![A-Za-z0-9가-힣])(?:D\s*J|디제이)/i.test(raw)) return [];
-
+// Split on the date tokens themselves. Consuming the whitespace after an
+// empty date header used to hide the following date in a two-column poster.
+function datedScheduleSections({ text = '', today = todayISO() } = {}) {
+  const raw = String(text || '').normalize('NFKC').replace(/[^\S\r\n]+/g, ' ').trim();
   const todayYear = Number(String(today).slice(0, 4));
   const todayMonth = Number(String(today).slice(5, 7));
   const sections = [];
-  const pattern = /(?:^|[\s[(（])(\d{1,2})\s*(?:[./]|월)\s*(\d{1,2})(?!\d|\s*주)\s*(?:일)?\s*(?:\(\s*([월화수목금토일])\s*\))?\s*([\s\S]{0,900}?)(?=(?:[\s[(（]\d{1,2}\s*(?:[./]|월)\s*\d{1,2})|$)/gi;
-
-  for (const match of raw.matchAll(pattern)) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
-
-    const year = month + 1 < todayMonth ? todayYear + 1 : todayYear;
+  const anchors = [...raw.matchAll(/(?:^|[\s[(])(?:(20\d{2})\s*[./년-]\s*)?(\d{1,2})\s*(?:[./]|월)\s*[\[【]?\s*(\d{1,2})(?!\d|\s*주|월)(?:\s*일(?!햅))?(?:\.?\s*\(\s*([월화수목금토일])(?:요일)?\s*\))?/g)];
+  for (const [index, match] of anchors.entries()) {
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const year = Number(match[1]) || (month + 1 < todayMonth ? todayYear + 1 : todayYear);
+    if (!validCalendarDate(year, month, day)) continue;
     const date = isoDateForIngestion(year, month, day);
     if (!isCollectableDate(date, { today })) continue;
 
-    const segment = String(match[4] || '').trim();
-    if (!/(?<![A-Za-z0-9가-힣])(?:D\s*J|디제이)/i.test(segment)) continue;
-    const dateLabel = String(match[0] || '')
-      .slice(0, Math.max(0, String(match[0] || '').length - String(match[4] || '').length))
-      .trim();
-    sections.push({
-      date,
-      day: match[3] || weekdayLabelForDate(date),
-      dateLabel,
-      segment,
-    });
+    const segment = raw.slice(match.index + match[0].length, anchors[index + 1]?.index).trim();
+    if (segment.length > 900) continue;
+    sections.push({ date, day: match[4] || weekdayLabelForDate(date), dateLabel: match[0].trim(), segment });
   }
-
   return sections;
+}
+
+/** Keep DJ-name cleanup in the source collector. */
+export function extractDatedDjSections(options = {}) {
+  return datedScheduleSections(options).filter(({ segment }) => /(?<![A-Za-z0-9가-힣])(?:D\s*J|디제이)/i.test(segment));
 }
 
 const explicitClosureActionPattern = /(?:휴관|휴무)(?!일)\s*(?:합니다|해요|입니다|예정(?:입니다)?|확정(?:입니다)?|함)|휴업\s*(?:합니다|해요|입니다|예정(?:입니다)?|함)?|쉬어\s*갑니다|쉽니다|쉬어요|(?:소셜|행사|운영)[^.\n]{0,30}(?:없습니다|없어요|취소(?:합니다|됐습니다|되었습니다|예정)?|중단(?:합니다|됩니다)?)|(?:소셜|행사|운영)\s*취소/i;
@@ -981,6 +965,10 @@ export function extractExpectedAutomaticSocialDates({
   for (const section of extractDatedDjSections({ text: raw, today })) {
     if (section.date) dates.add(section.date);
   }
+  // The weekly caption may put both DJ labels ahead of both calendar dates.
+  const weekly = parseNeoWeeklySchedule({ text: raw, today });
+  for (const item of weekly.items) dates.add(item.date);
+  for (const date of weekly.closureDates) closureDates.add(date);
 
   return [...dates]
     .filter((date) => !closureDates.has(date) && !isDeadlineOnlyEventDate(raw, date, 'social'))
@@ -1006,35 +994,23 @@ function parseNeoWeeklySchedule({
     .normalize('NFKC')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!/위클리\s*네오/i.test(raw) || !/(?:금|일)\s*햅/i.test(raw)) {
+  if (!/위클리\s*네오/i.test(raw) && !/(?:금|일)\s*햅\s*(?:D\s*J|디제이)/i.test(raw)) {
     return { items: [], closureDates: [] };
   }
 
-  const todayYear = Number(String(today).slice(0, 4));
-  const todayMonth = Number(String(today).slice(5, 7));
   const dates = [];
   const closureDates = new Set();
-  const dateSectionPattern = /(?:^|[\s[(（])(\d{1,2})\s*(?:[./]|월)\s*[\[【]?\s*(\d{1,2})(?!\d|\s*주)\s*(?:일)?\s*(?:\(\s*([월화수목금토일])\s*\))?\s*([\s\S]{0,900}?)(?=(?:[\s[(（]\d{1,2}\s*(?:[./]|월)\s*[\[【]?\s*\d{1,2})|$)/gi;
-
-  for (const match of raw.matchAll(dateSectionPattern)) {
-    const month = Number(match[1]);
-    const day = Number(match[2]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
-    const year = month + 1 < todayMonth ? todayYear + 1 : todayYear;
-    const date = isoDateForIngestion(year, month, day);
-    if (!isCollectableDate(date, { today })) continue;
-    const dateLabel = String(match[0] || '')
-      .slice(0, Math.max(0, String(match[0] || '').length - String(match[4] || '').length))
-      .trim();
-    dates.push({
-      date,
-      day: match[3] || weekdayLabelForDate(date),
-      dateLabel,
-      normalizedDateEvidence: `${year}년 ${month}월 ${day}일`,
-    });
-    if (/(?:강습|소셜|운영)[^.\n]{0,30}(?:쉬어\s*갑니다|쉽니다|쉬어요|휴무|없습니다|없어요|취소)/i.test(match[4] || '')) {
+  for (const { date, day, dateLabel, segment } of datedScheduleSections({ text, today })) {
+    if (day !== weekdayLabelForDate(date) || isDeadlineOnlyEventDate(raw, date, 'social')) continue;
+    if (/(?:소셜|운영|금햅|일햅)(?:(?!강습|수업|클래스)[^.\n]){0,30}(?:쉬어\s*갑니다|쉽니다|쉬어요|휴무|없습니다|없어요|취소)/i.test(segment)
+        || /^(?:금햅|일햅)?\s*(?:휴무|쉽니다|쉬어갑니다)/.test(segment)) {
       closureDates.add(date);
     }
+    const [year, month, dayNumber] = date.split('-').map(Number);
+    dates.push({
+      date, day, dateLabel, segment,
+      normalizedDateEvidence: `${year}년 ${month}월 ${dayNumber}일`,
+    });
   }
 
   const uniqueDates = [...new Map(dates.map((item) => [item.date, item])).values()];
@@ -1042,8 +1018,10 @@ function parseNeoWeeklySchedule({
   const djMatches = [...raw.matchAll(/(?:🎧\s*)?([금일])\s*햅\s*(?:D\s*J|디제이)\s*[:：]?\s*([A-Za-z0-9가-힣._&+\-/]{1,28})/gi)];
   for (const [index, match] of djMatches.entries()) {
     const day = match[1];
-    const dateItem = uniqueDates.find((item) => item.day === day && !closureDates.has(item.date));
-    if (!dateItem || items.some((item) => item.date === dateItem.date)) continue;
+    const matching = uniqueDates.filter((item) => item.day === day && !closureDates.has(item.date));
+    if (matching.length !== 1) continue;
+    const [dateItem] = matching;
+    if (items.some((item) => item.date === dateItem.date)) continue;
     items.push({
       ...dateItem,
       djs: [match[2]],
@@ -1057,8 +1035,21 @@ function parseNeoWeeklySchedule({
     });
   }
 
+  // A poster can name a DJ directly below a date without either caption
+  // nickname. Accept only the adjacent label, never a DJ from another panel.
+  const posterItems = [];
+  for (const item of dates) {
+    if (!['금', '일'].includes(item.day) || closureDates.has(item.date)) continue;
+    const label = item.segment.match(/^(?:🎧\s*)?(?:D\s*J|디제이)\s*[:：]?\s*([A-Za-z0-9가-힣._&+\-/]{1,28})/i);
+    if (!label) continue;
+    posterItems.push({ ...item, djs: [label[1]], djLabel: label[0], venueEvidence: raw.includes('해피홀') ? '해피홀' : '' });
+  }
+  // Contradictory labels are not a reason to publish the first DJ found.
+  const sessions = mergeSocialScheduleFallbacks(items, posterItems).filter((item) =>
+    !djMatches.some(match => match[1] === item.day && match[2] !== item.djs[0])
+    && !posterItems.some(other => item.date === other.date && other.djs[0] !== item.djs[0]));
   return {
-    items: items.sort((a, b) => a.date.localeCompare(b.date)),
+    items: sessions.sort((a, b) => a.date.localeCompare(b.date)),
     closureDates: [...closureDates].sort(),
   };
 }
