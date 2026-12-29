@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModalActions } from '../../contexts/ModalContext';
@@ -8,7 +8,7 @@ import { useEventsQuery } from '../../hooks/queries/useEventsQuery';
 import { useUserInteractions } from '../../hooks/useUserInteractions';
 import { queryClient } from '../../lib/queryClient';
 import '../../styles/domains/events.css';
-import { getCardThumbnail, getEventThumbnail } from '../../utils/getEventThumbnail';
+import { getCardThumbnail } from '../../utils/getEventThumbnail';
 import {
   getDanceGenreLabel,
   getDanceScopeLabel,
@@ -41,11 +41,7 @@ type EventsInfoSectionProps = {
   sectionKey: string;
   icon: string;
   tone: EventsInfoSectionTone;
-  count: number;
   events: Event[];
-  headerControls?: ReactNode;
-  actionLabel?: string;
-  onAction?: () => void;
   favoriteEventIds: Set<number | string>;
   onEventClick: (event: Event) => void;
   onToggleFavorite: (eventId: number | string, event?: MouseEvent) => void;
@@ -237,19 +233,23 @@ const buildGenreGroups = (events: Event[]): GenreGroups => {
 };
 
 function EventsInfoThumb({ event }: { event: Event }) {
-  const src = getCardThumbnail(event) || getEventThumbnail(event);
+  const src = getCardThumbnail(event);
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const icon = eventsInfoSections.find(({ key }) => key === getEventsInfoCategory(event))?.icon;
 
   return (
-    <span className="events-info-card-thumb">
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        draggable={false}
-        onError={(e) => {
-          e.currentTarget.src = getEventThumbnail(null);
-        }}
-      />
+    <span className="events-info-card-thumb" aria-hidden="true">
+      {src && src !== failedSrc ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          onError={() => setFailedSrc(src)}
+        />
+      ) : (
+        <i className={icon} />
+      )}
     </span>
   );
 }
@@ -271,24 +271,23 @@ function EventsInfoCard({
   return (
     <article
       className="events-info-card"
-      onClick={() => onEventClick(event)}
       data-event-id={event.id}
       data-analytics-id={event.id}
       data-analytics-type={displayCategory === 'class' ? 'class' : displayCategory === 'social' ? 'social' : 'event'}
       data-analytics-title={event.title}
       data-analytics-section="events_info_route"
     >
-      <EventsInfoThumb event={event} />
-      <div className="events-info-card-body">
-        <span className="events-info-card-place">
-          <i className="ri-map-pin-line" />
-          {place}
+      <button type="button" className="events-info-card-open" onClick={() => onEventClick(event)}>
+        <EventsInfoThumb event={event} />
+        <span className="events-info-card-body">
+          <span className="events-info-card-meta">{getEventDateText(event)}</span>
+          <strong>{event.title}</strong>
+          <span className="events-info-card-place">
+            <i className="ri-map-pin-line" aria-hidden="true" />
+            {place}
+          </span>
         </span>
-        <strong>{event.title}</strong>
-        <div className="events-info-card-meta">
-          <span>{getEventDateText(event)}</span>
-        </div>
-      </div>
+      </button>
       <button
         type="button"
         className={`events-info-card-favorite ${isFavorite ? 'is-active' : ''}`}
@@ -306,11 +305,7 @@ function EventsInfoSection({
   sectionKey,
   icon,
   tone,
-  count,
   events,
-  headerControls,
-  actionLabel,
-  onAction,
   favoriteEventIds,
   onEventClick,
   onToggleFavorite,
@@ -358,9 +353,11 @@ function EventsInfoSection({
     const rail = railRef.current;
     if (!rail) return;
 
+    const cardWidth = rail.firstElementChild?.getBoundingClientRect().width || rail.clientWidth;
+    const stride = cardWidth + parseFloat(getComputedStyle(rail).columnGap);
     rail.scrollBy({
-      left: direction * Math.max(rail.clientWidth * 0.82, 260),
-      behavior: 'smooth',
+      left: direction * stride * Math.max(1, Math.round(rail.clientWidth / stride)),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
 
     window.setTimeout(syncRailProgress, 260);
@@ -368,7 +365,7 @@ function EventsInfoSection({
 
   const handleRailPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse') return;
-    if ((event.target as HTMLElement).closest('button')) return;
+    if ((event.target as HTMLElement).closest('.events-info-card-favorite')) return;
 
     const rail = railRef.current;
     if (!rail) return;
@@ -446,32 +443,31 @@ function EventsInfoSection({
         <div className="events-info-section-title">
           <i className={icon} />
           <strong>{title}</strong>
-          <b>{count}</b>
+          <b>{events.length}</b>
         </div>
-        {(headerControls || onAction) && (
+        {railProgress.scrollable && (
           <div className="events-info-section-actions">
-            {headerControls}
-            {onAction && (
-              <button type="button" onClick={onAction}>
-                {actionLabel || '보기'}
-                <i className="ri-arrow-right-s-line" />
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={railProgress.offset <= 0.001}
+              onClick={() => scrollRail(-1)}
+              aria-label={`${title} 이전 항목 보기`}
+            >
+              <i className="ri-arrow-left-s-line" />
+            </button>
+            <button
+              type="button"
+              disabled={railProgress.offset + railProgress.size >= 0.999}
+              onClick={() => scrollRail(1)}
+              aria-label={`${title} 다음 항목 보기`}
+            >
+              <i className="ri-arrow-right-s-line" />
+            </button>
           </div>
         )}
       </div>
 
       <div className="events-info-card-rail-wrap">
-        {railProgress.scrollable && (
-          <button
-            type="button"
-            className="events-info-rail-nav events-info-rail-nav--prev"
-            onClick={() => scrollRail(-1)}
-            aria-label={`${title} 이전 항목 보기`}
-          >
-            <i className="ri-arrow-left-s-line" />
-          </button>
-        )}
         <div
           className={`events-info-card-rail ${isRailDragging ? 'is-dragging' : ''}`}
           ref={railRef}
@@ -496,16 +492,6 @@ function EventsInfoSection({
             <div className="events-info-empty">표시할 항목이 없습니다.</div>
           )}
         </div>
-        {railProgress.scrollable && (
-          <button
-            type="button"
-            className="events-info-rail-nav events-info-rail-nav--next"
-            onClick={() => scrollRail(1)}
-            aria-label={`${title} 다음 항목 보기`}
-          >
-            <i className="ri-arrow-right-s-line" />
-          </button>
-        )}
       </div>
 
       {events.length > 0 && railProgress.scrollable && (
@@ -530,7 +516,7 @@ export default function EventsInfoPage() {
     signInWithKakao,
   });
 
-  const [sortOrder, setSortOrder] = useState<EventsInfoSortOrder>('random');
+  const [sortOrder, setSortOrder] = useState<EventsInfoSortOrder>('date');
   const [showRegistrationModal, setShowRegistrationModal] = useState(false);
   const [registrationDate, setRegistrationDate] = useState<Date | null>(null);
   const [selectedDetailEvent, setSelectedDetailEvent] = useState<Event | null>(null);
@@ -585,6 +571,7 @@ export default function EventsInfoPage() {
     const nextParams = new URLSearchParams(searchParams);
     if (value) nextParams.set(key, value);
     else nextParams.delete(key);
+    if (key === 'dance' || key === 'type') nextParams.delete('tag');
     if (key === 'dance' || key === 'type' || key === 'tag') {
       nextParams.delete('event_genre');
       nextParams.delete('class_genre');
@@ -595,8 +582,9 @@ export default function EventsInfoPage() {
   }, [searchParams, setSearchParams]);
 
   const handleDanceScopeClick = useCallback((scope: typeof visibleDanceScopeOptions[number]['key']) => {
+    if (scope === selectedDanceScope) return;
     setFilterParam('dance', scope === 'swing' ? null : scope);
-  }, [setFilterParam]);
+  }, [selectedDanceScope, setFilterParam]);
 
   const eventItems = useMemo(() => {
     const filtered = scopedEvents.filter((event) => getEventsInfoCategory(event) === 'event');
@@ -790,7 +778,7 @@ export default function EventsInfoPage() {
 
   useEffect(() => {
     const section = searchParams.get('section');
-    if (!section) return;
+    if (!section || !['events', 'class', 'club', 'social'].includes(section)) return;
 
     window.requestAnimationFrame(() => {
       const target = document.querySelector(`[data-section-key="${section}"]`);
@@ -799,7 +787,7 @@ export default function EventsInfoPage() {
   }, [searchParams, isLoading]);
 
   return (
-    <main className={`events-info-page ${dynamicTags.length > 0 ? 'has-tag-tabs' : ''}`}>
+    <main className="events-info-page">
       <div className="events-info-toolbar" aria-label="행사정보 정렬">
         <div className="events-info-scope-tabs" aria-label="댄스 장르 선택">
           {visibleDanceScopeOptions.map((option) => (
@@ -820,10 +808,26 @@ export default function EventsInfoPage() {
             </button>
           ))}
         </div>
-        {dynamicTags.length > 0 && (
+        <div className="events-info-controls">
+          <button
+            type="button"
+            className="events-info-sort-btn"
+            onClick={() => setSortOrder((order) => order === 'date' ? 'random' : 'date')}
+            title={sortOrder === 'date' ? '랜덤 정렬로 변경' : '날짜순 정렬로 변경'}
+          >
+            <i className={sortOrder === 'date' ? 'ri-sort-asc' : 'ri-shuffle-line'} />
+            {sortOrder === 'date' ? '날짜순' : '랜덤'}
+          </button>
+          <button type="button" onClick={() => navigate(`/calendar?dance=${selectedDanceScope}&scrollToToday=true`)}>
+            <i className="ri-calendar-line" />
+            달력보기
+          </button>
+        </div>
+        {(dynamicTags.length > 0 || selectedTag) && (
           <div className="events-info-tag-tabs" aria-label="세부 태그">
             <button
               type="button"
+              aria-pressed={!selectedTag}
               className={!selectedTag ? 'is-active' : ''}
               onClick={() => setFilterParam('tag', null)}
             >
@@ -833,6 +837,7 @@ export default function EventsInfoPage() {
               <button
                 key={tag}
                 type="button"
+                aria-pressed={selectedTag === tag}
                 className={selectedTag === tag ? 'is-active' : ''}
                 onClick={() => setFilterParam('tag', selectedTag === tag ? null : tag)}
               >
@@ -853,52 +858,22 @@ export default function EventsInfoPage() {
             </div>
           ) : eventsInfoSections
             .filter((section) => selectedActivity === 'all' || selectedActivity === section.key)
-            .filter((section) => {
-              if (selectedActivity !== 'all') return true;
-              if (section.key === 'event') return eventItems.length > 0;
-              if (section.key === 'class') return regularClasses.filter(shouldShowClass).length > 0;
-              if (section.key === 'club') return clubItems.filter(shouldShowClass).length > 0;
-              if (section.key === 'social') return socialItems.length > 0;
-              return false;
-            })
             .map((section) => {
-              const sectionEvents = section.key === 'event'
-                ? filteredFutureEvents
-                : section.key === 'class'
-                  ? filteredRegularClasses
-                  : section.key === 'club'
-                    ? filteredClubItems
-                    : filteredSocialItems;
-              const sectionCount = section.key === 'event'
-                ? eventItems.length
-                : section.key === 'class'
-                  ? regularClasses.filter(shouldShowClass).length
-                  : section.key === 'club'
-                    ? clubItems.filter(shouldShowClass).length
-                    : socialItems.length;
-
+              const sectionEvents = {
+                event: filteredFutureEvents,
+                class: filteredRegularClasses,
+                club: filteredClubItems,
+                social: filteredSocialItems,
+              }[section.key];
+              if (!sectionEvents.length) return null;
               return (
                 <EventsInfoSection
-                  key={section.key}
+                  key={`${section.key}-${selectedDanceScope}-${selectedTag}-${sortOrder}`}
                   title={section.title}
                   sectionKey={section.key === 'event' ? 'events' : section.key}
                   icon={section.icon}
                   tone={section.tone}
-                  count={sectionCount}
                   events={sectionEvents}
-                  headerControls={section.key === 'event' ? (
-                    <button
-                      type="button"
-                      className={`events-info-sort-btn ${sortOrder === 'date' ? 'is-active' : ''}`}
-                      onClick={() => setSortOrder((order) => order === 'date' ? 'random' : 'date')}
-                      title={sortOrder === 'date' ? '시간순 정렬 중' : '랜덤 정렬 중'}
-                    >
-                      <i className={sortOrder === 'date' ? 'ri-sort-asc' : 'ri-shuffle-line'} />
-                      {sortOrder === 'date' ? '시간순' : '랜덤'}
-                    </button>
-                  ) : null}
-                  actionLabel="달력보기"
-                  onAction={() => navigate(`/calendar?dance=${selectedDanceScope}&scrollToToday=true`)}
                   onEventClick={handleEventClick}
                   favoriteEventIds={favoriteEventIds}
                   onToggleFavorite={handleToggleFavorite}

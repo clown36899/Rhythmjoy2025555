@@ -321,7 +321,6 @@ export default function BoardMainContainer() {
     return (
         <div
             className={`board-page-container ${category === 'history' ? 'is-history-mode' : ''} ${category === 'free' ? 'is-free-mode' : ''}`}
-            data-theme={category === 'history' ? 'dark' : undefined}
         >
             {category !== 'history' && category !== 'free' && (
                 <BoardTabBar

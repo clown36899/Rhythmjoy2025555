@@ -104,7 +104,7 @@ describe('benefit event images', () => {
 
     renderPage();
 
-    const title = await screen.findByText('정기권', { selector: 'h2' });
+    const title = await screen.findByRole('heading', { name: '정기권' });
     const card = title.closest('.benefit-event-item');
     expect(card).toHaveClass('has-no-image');
     expect(card?.querySelector('img')).toBeNull();
@@ -132,6 +132,30 @@ describe('benefit event images', () => {
 
     expect(card).toHaveClass('has-no-image');
     expect(card?.querySelector('img')).toBeNull();
+  });
+
+  it('keeps the poster reachable when a variant fails and exhausts stored URLs without looping', async () => {
+    fetchCafe24Events.mockResolvedValue([{
+      id: 'variants', title: '여름 할인', date: '2099-08-04', benefit_eligible: true,
+      image_thumbnail: '/broken.webp', image_medium: '/medium.webp',
+      image: '/full.webp', image_full: '/full.webp',
+    }]);
+    renderPage();
+
+    const open = await screen.findByRole('button', { name: '여름 할인' });
+    const card = open.closest('.benefit-event-item') as HTMLElement;
+    fireEvent.error(card.querySelector('img')!);
+    expect(card.querySelector('img')).toHaveAttribute('src', '/medium.webp');
+    fireEvent.click(open);
+    const dialog = screen.getByRole('dialog');
+    const zoom = within(dialog).getByRole('link', { name: '포스터 원본 이미지 확대' });
+    expect(zoom).toHaveAttribute('href', '/full.webp');
+    fireEvent.error(within(dialog).getByRole('img'));
+    expect(zoom).toHaveAttribute('href', '/medium.webp');
+    expect(card.querySelector('img')).toHaveAttribute('src', '/medium.webp');
+    fireEvent.error(within(dialog).getByRole('img'));
+    expect(within(dialog).queryByRole('img')).not.toBeInTheDocument();
+    expect(card).toHaveClass('has-no-image');
   });
 
   it('marks current benefit events seen when the page is opened', async () => {
@@ -172,6 +196,11 @@ describe('benefit event images', () => {
     expect(within(dialog).getByText('해피홀')).toBeInTheDocument();
     expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(within(dialog).queryByRole('button', { name: '혜택 분류 수정' })).not.toBeInTheDocument();
+    const close = within(dialog).getByRole('button', { name: '상세창 닫기' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '상세 무료 행사' })).toHaveFocus();
   });
 
   it.each([

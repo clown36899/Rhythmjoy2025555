@@ -1,7 +1,7 @@
 import { memo, useRef, useState, useLayoutEffect } from 'react';
 import { Handle, Position, NodeResizer } from 'reactflow';
 import type { NodeProps } from 'reactflow';
-import { parseVideoUrl, validateYouTubeThumbnailUrl } from '../../../utils/videoEmbed';
+import { isHistoryContainer, nodeThumbnail, openHistoryNode } from '../utils/openNode';
 import './HistoryNodeComponent.css';
 import type { HistoryNodeData } from '../types';
 import { CATEGORY_COLORS } from '../utils/constants';
@@ -9,15 +9,7 @@ import { CATEGORY_COLORS } from '../utils/constants';
 function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
 
 
-    const videoInfo = data.youtube_url ? parseVideoUrl(data.youtube_url) : null;
-    let thumbnailUrl: string | null = null;
-
-    if (data.thumbnail_url) {
-        thumbnailUrl = validateYouTubeThumbnailUrl(data.thumbnail_url);
-    }
-    if (!thumbnailUrl && videoInfo?.thumbnailUrl) {
-        thumbnailUrl = validateYouTubeThumbnailUrl(videoInfo.thumbnailUrl);
-    }
+    const thumbnailUrl = nodeThumbnail(data);
     const nodeRef = useRef<HTMLDivElement>(null);
 
     // [V21] Folder Logic: All folders follow the unified layout
@@ -113,13 +105,13 @@ function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
 
         // V7 Refined Link Logic: Prioritize IDs over nodeType for robustness
         if (data.linked_playlist_id && data.onPreviewLinkedResource) {
-            data.onPreviewLinkedResource(data.linked_playlist_id, 'playlist', data.title);
+            data.onPreviewLinkedResource(data.linked_playlist_id, 'playlist', data.title, data);
         } else if (data.linked_video_id && data.onPreviewLinkedResource) {
-            data.onPreviewLinkedResource(data.linked_video_id, 'video', data.title);
+            data.onPreviewLinkedResource(data.linked_video_id, 'video', data.title, data);
         } else if (data.linked_document_id && data.onPreviewLinkedResource) {
-            data.onPreviewLinkedResource(data.linked_document_id, 'document', data.title);
+            data.onPreviewLinkedResource(data.linked_document_id, 'document', data.title, data);
         } else if (data.linked_category_id && data.onPreviewLinkedResource) {
-            data.onPreviewLinkedResource(data.linked_category_id, 'folder', data.title);
+            data.onPreviewLinkedResource(data.linked_category_id, 'folder', data.title, data);
         } else if (data.youtube_url && data.onPlayVideo) {
             data.onPlayVideo(data.youtube_url, data.linked_playlist_id, data.linked_video_id);
         }
@@ -158,10 +150,7 @@ function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
     /**
      * V7 컨테이너 로직: behavior 필드를 우선 신뢰
      */
-    const isContainer = data.node_behavior === 'PORTAL' || data.node_behavior === 'GROUP' ||
-        data.containerMode === 'portal' || data.containerMode === 'group' ||
-        (data.node_behavior as string) === 'FOLDER' || data.category === 'folder' || isCanvas;
-
+    const isContainer = isHistoryContainer(data);
     // [Feature] Dynamic Header Height Measurement
     const [headerHeight, setHeaderHeight] = useState(140); // Default safely high
     useLayoutEffect(() => {
@@ -198,53 +187,8 @@ function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
             return;
         }
 
-        // 0. Linked resources must open before container navigation.
-        if (data.linked_playlist_id && data.onPreviewLinkedResource) {
-            e.stopPropagation();
-            data.onPreviewLinkedResource(data.linked_playlist_id, 'playlist', data.title);
-            return;
-        }
-
-        if (data.linked_video_id && data.onPreviewLinkedResource) {
-            e.stopPropagation();
-            data.onPreviewLinkedResource(data.linked_video_id, 'video', data.title);
-            return;
-        }
-
-        if (data.linked_document_id && data.onPreviewLinkedResource) {
-            e.stopPropagation();
-            data.onPreviewLinkedResource(data.linked_document_id, 'document', data.title);
-            return;
-        }
-
-        // Folder resources show detail; canvas/portal nodes keep navigation behavior.
-        if (data.nodeType === 'folder' && data.linked_category_id && data.onPreviewLinkedResource) {
-            e.stopPropagation();
-            data.onPreviewLinkedResource(data.linked_category_id, 'folder', data.title);
-            return;
-        }
-
-        // 1. Container Type (Portal/Group) -> Navigate
-        if (isContainer) {
-            e.stopPropagation();
-            if (data.onNavigate) {
-                // Double check it's not a folder to be safe
-                if (data.nodeType !== 'folder') {
-                    data.onNavigate(String(data.id), data.title);
-                }
-            }
-            return;
-        }
-
-        // 2. Video Type -> Play
-        if (data.onPlayVideo && data.youtube_url) {
-            e.stopPropagation();
-            data.onPlayVideo(data.youtube_url, data.linked_playlist_id, data.linked_video_id);
-            return;
-        }
-
-        // 3. Default -> View Detail Modal
-        handleViewDetail(e);
+        e.stopPropagation();
+        openHistoryNode(data);
     };
     return (
         <div
@@ -305,6 +249,7 @@ function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
                     style={{ cursor: 'pointer' }}
                 >
                     <img
+                        draggable={false}
                         src={data.image_url}
                         alt={data.title}
                         loading="lazy"
@@ -362,6 +307,7 @@ function HistoryNodeComponent({ data, selected }: NodeProps<HistoryNodeData>) {
                     style={{ cursor: data.isSelectionMode ? 'default' : 'pointer' }}
                 >
                     <img
+                        draggable={false}
                         src={thumbnailUrl}
                         alt={data.title}
                         loading="lazy"

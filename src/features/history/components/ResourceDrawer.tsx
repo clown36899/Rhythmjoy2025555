@@ -361,6 +361,13 @@ export const ResourceDrawer = memo(forwardRef<ResourceDrawerHandle, Props>(({ is
     return (
         <div
             ref={drawerRef}
+            onDragStartCapture={event => {
+                if (!isEditMode) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+            }}
+            data-editing={isEditMode}
             className={`resource-drawer ${isOpen ? 'open' : ''} ${isExpanded ? 'expanded' : ''}`}
             style={{ width, right: isOpen ? 0 : -width }}
         >
@@ -372,8 +379,8 @@ export const ResourceDrawer = memo(forwardRef<ResourceDrawerHandle, Props>(({ is
             <div className="drawer-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <h2 className="manual-label-wrapper" style={{ margin: 0 }}>
-                        <span className="translated-part">데이터 서랍</span>
-                        <span className="fixed-part ko" translate="no">데이터 서랍</span>
+                        <span className="translated-part">자료 서랍</span>
+                        <span className="fixed-part ko" translate="no">자료 서랍</span>
                         <span className="fixed-part en" translate="no">Data</span>
                     </h2>
                     {isAdmin && (
@@ -457,7 +464,7 @@ export const ResourceDrawer = memo(forwardRef<ResourceDrawerHandle, Props>(({ is
                     >
                         <i className={width >= window.innerWidth - 50 ? "ri-fullscreen-exit-line" : "ri-fullscreen-line"}></i>
                     </button>
-                    <button className="close-btn" onClick={onClose}>
+                    <button className="close-btn" aria-label="자료 서랍 닫기" onClick={onClose}>
                         <i className="ri-close-line"></i>
                     </button>
                 </div>
@@ -522,9 +529,9 @@ export const ResourceDrawer = memo(forwardRef<ResourceDrawerHandle, Props>(({ is
                 )}
             </div>
 
-            <div className="drawer-footer">
+            {isEditMode && <div className="drawer-footer">
                 <p>자료를 타임라인으로 드래그하여 배치하세요.</p>
-            </div>
+            </div>}
         </div>
     );
 }));

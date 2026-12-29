@@ -118,11 +118,11 @@ export const HistoryCanvas = ({
                 preventScrolling={true} /* 브라우저 스크롤 방지 */
                 connectionLineType={ConnectionLineType.Bezier} /* 🔥 Curved Lines */
                 defaultEdgeOptions={useMemo(() => ({ type: 'default', animated: true }), [])} /* 🔥 Default to Curved Bezier edges */
-                deleteKeyCode={['Backspace', 'Delete']}
+                deleteKeyCode={nodesDraggable && !interactionLocked ? ['Backspace', 'Delete'] : null}
                 onlyRenderVisibleElements={true} /* 🔥 Performance Optimization */
             >
-                <Background color="#334155" gap={20} />
-                <Controls />
+                <Background color="var(--bill-rule)" gap={24} />
+                <Controls showInteractive={nodesDraggable && !interactionLocked} />
                 {isMinimapVisible && (
                     <MiniMap
                         nodeColor={getNodeColor}

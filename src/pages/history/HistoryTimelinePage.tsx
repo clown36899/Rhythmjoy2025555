@@ -16,6 +16,7 @@ import {
     ResourceDrawer,
 } from '../../features/history/components';
 import { EditExitPromptModal } from '../../features/history/components/EditExitPromptModal';
+import { HistoryIndex } from '../../features/history/components/HistoryIndex';
 import { EdgeEditorModal } from '../../features/history/components/EdgeEditorModal';
 import type { ResourceDrawerHandle } from '../../features/history/components/ResourceDrawer';
 // Learning Modals (Legacy support for drawer)
@@ -165,6 +166,8 @@ function HistoryTimelinePage() {
     // isEditMode moved up
     const [isSelectionMode, setIsSelectionMode] = useState(false);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [showIndex, setShowIndex] = useState(() => window.innerWidth <= 760);
+    const indexVisible = showIndex && !isEditMode;
     const [isViewportReady, setIsViewportReady] = useState(false); // 🔥 Prevent flash of wrong viewport
     // 🔥 Viewport History for Navigation Persistence
     const viewportHistoryRef = useRef<Map<string, { x: number, y: number, zoom: number }>>(new Map());
@@ -807,7 +810,7 @@ function HistoryTimelinePage() {
 
 
     // 🔥 Memoize Preview Handler
-    const handlePreviewLinkedResource = useCallback(async (id: string, type: string, title: string) => {
+    const handlePreviewLinkedResource = useCallback(async (id: string, type: string, title: string, source?: HistoryNodeData) => {
         const normalizedType = (type || '').toLowerCase();
 
         if (normalizedType === 'video' || normalizedType === 'playlist') {
@@ -868,15 +871,9 @@ function HistoryTimelinePage() {
             console.error('❌ Failed to preview linked resource:', err);
         }
 
-        handleViewDetail({
-            id,
-            title,
-            category: ['folder', 'category', 'canvas', 'general'].includes(normalizedType) ? 'folder' : normalizedType,
-            year: new Date().getFullYear(),
-            position_x: 0,
-            position_y: 0,
-            node_behavior: 'LEAF'
-        } as HistoryNodeData);
+        // The linked record may be temporarily unavailable. Keep the selected
+        // node's own image, text, year and ID rather than inventing a new record.
+        if (source) handleViewDetail(source);
     }, [handleViewDetail, openPlayer]);
 
     // Resource Link Click Handler (from Node Content)
@@ -1160,17 +1157,16 @@ function HistoryTimelinePage() {
 
     return (
         <div className={`history-timeline-container ${isFullscreen ? 'is-fullscreen' : ''}`}>
-            {!isFullscreen && (
-                <header className="timeline-header">
+            <header className="timeline-header">
                     <div className="header-left">
-                        <button className="back-btn" onClick={() => handleNavigate(null, 'Home')}>
+                        <button className="back-btn" aria-label="라이브러리 처음으로" onClick={() => { setSearchQuery(''); handleNavigate(null, 'Home'); }}>
                             <i className="ri-home-4-line"></i>
                         </button>
                         <div className="breadcrumb-area">
                             {breadcrumbs.map((b, i) => (
                                 <span
                                     key={b.id || 'root'}
-                                    onClick={() => handleNavigate(b.id, b.title)}
+                                    onClick={() => { setSearchQuery(''); handleNavigate(b.id, b.title); }}
                                     onDragOver={(e) => {
                                         e.preventDefault();
                                         e.currentTarget.classList.add('is-drag-over');
@@ -1187,7 +1183,7 @@ function HistoryTimelinePage() {
                                     className="breadcrumb-item"
                                 >
                                     {i > 0 && <i className="ri-arrow-right-s-line"></i>}
-                                    {b.title}
+                                    {i === 0 ? '라이브러리' : b.title}
                                 </span>
                             ))}
                         </div>
@@ -1197,22 +1193,38 @@ function HistoryTimelinePage() {
                             <i className="ri-search-line"></i>
                             <input
                                 type="text"
-                                placeholder="사건 검색..."
+                                placeholder="자료 검색" aria-label="자료 검색"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                             {searchQuery && (
-                                <button className="clear-search" onClick={() => setSearchQuery('')}>
+                                <button className="clear-search" aria-label="검색어 지우기" onClick={() => setSearchQuery('')}>
                                     <i className="ri-close-line"></i>
                                 </button>
                             )}
                         </div>
                     </div>
-                </header>
-            )}
+                    <div className="history-toolbar">
+                        {!isEditMode && (
+                            <button className="history-switch" type="button" onClick={() => setShowIndex(visible => !visible)}
+                                title={indexVisible ? '관계도 보기' : '목록 보기'}>
+                                <i className={indexVisible ? 'ri-mind-map' : 'ri-list-check'} />
+                                {indexVisible ? '관계도' : '목록'}
+                            </button>
+                        )}
+                        <button type="button" onClick={() => setIsDrawerOpen(!isDrawerOpen)}
+                            title="자료 서랍" aria-label="자료 서랍" aria-expanded={isDrawerOpen}>
+                            <i className="ri-folder-open-line" /><span>자료 서랍</span>
+                        </button>
+                        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('toggleFullscreen'))}
+                            title={isFullscreen ? '전체 화면 종료' : '전체 화면'} aria-pressed={isFullscreen}>
+                            <i className={isFullscreen ? 'ri-fullscreen-exit-line' : 'ri-fullscreen-line'} />
+                        </button>
+                    </div>
+            </header>
 
             <main
-                className={`timeline-main history-timeline-canvas ${isViewportReady ? 'is-ready' : ''}`}
+                className={`timeline-main history-timeline-canvas ${indexVisible ? 'is-index' : ''} ${isViewportReady ? 'is-ready' : ''}`}
             >
                 <HistoryCanvas
                     nodes={nodes}
@@ -1240,29 +1252,9 @@ function HistoryTimelinePage() {
                     interactionLocked={isCanvasInteractionLocked}
                 />
 
+                {indexVisible && <HistoryIndex nodes={nodes} query={searchQuery} root={currentRootId} />}
+                {!indexVisible && searchQuery && !nodes.length && <p className="history-empty" role="status">검색 결과가 없습니다.</p>}
                 <div className="floating-canvas-controls">
-                    {/* 🔥 [UX] 서랍 버튼 (모든 사용자 노출) */}
-                    {!isDrawerOpen && (
-                        <button
-                            className="action-btn"
-                            onClick={() => setIsDrawerOpen(true)}
-                            title="자료 서랍"
-                        >
-                            <i className="ri-folder-open-line"></i>
-                            자료 서랍
-                        </button>
-                    )}
-
-                    {/* 🔥 [UX] 전체영역 토글 버튼 (모든 사용자/일반인 노출 - 편집버튼보다 위에 위치) */}
-                    <button
-                        className={`action-btn ${isFullscreen ? 'active' : ''}`}
-                        onClick={() => window.dispatchEvent(new CustomEvent('toggleFullscreen'))}
-                        title="전체영역"
-                    >
-                        <i className={isFullscreen ? 'ri-fullscreen-exit-line' : 'ri-fullscreen-line'}></i>
-                        전체영역
-                    </button>
-
                     {/* 1. Main Toggle: Edit Mode (Admin Only) */}
                     {isAdmin && (
                         <button

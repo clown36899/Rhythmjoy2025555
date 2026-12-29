@@ -67,13 +67,13 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({ nodeData, onCl
             onPointerDown={stopBackgroundInteraction}
         >
             <div
-                className="node-detail-content"
+                className="node-detail-content" role="dialog" aria-label={nodeData.title} aria-modal="true" onDragStart={e => e.preventDefault()}
                 onClick={(e) => e.stopPropagation()}
                 onWheel={stopBackgroundInteraction}
                 onTouchMove={stopBackgroundInteraction}
                 onPointerDown={stopBackgroundInteraction}
             >
-                <button className="btn-close-detail" onClick={onClose}>
+                <button className="btn-close-detail" aria-label="상세 닫기" onClick={onClose}>
                     <i className="ri-close-line"></i>
                 </button>
 
@@ -81,11 +81,11 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({ nodeData, onCl
                     <div className="detail-header">
                         {nodeData.category === 'person' && nodeData.image_url && (
                             <div className="detail-person-photo">
-                                <img src={nodeData.image_url} alt={nodeData.title} />
+                                <img draggable={false} src={nodeData.image_url} alt={nodeData.title} />
                             </div>
                         )}
                         <div className="detail-meta">
-                            <span className="detail-year">{nodeData.year}년</span>
+                            {nodeData.year && <span className="detail-year">{nodeData.year}년</span>}
                             {nodeData.category && <span className={`detail-category cat-${nodeData.category}`}>{nodeData.category}</span>}
                         </div>
                         <h2 className="detail-title">{nodeData.title}</h2>
@@ -116,7 +116,7 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({ nodeData, onCl
                                     <div key={idx} style={{
                                         flex: '0 0 auto',
                                         width: images.length > 1 ? 'min(80%, 400px)' : '100%',
-                                        maxHeight: '400px',
+                                        maxHeight: 'min(34dvh, 360px)',
                                         aspectRatio: 'auto',
                                         scrollSnapAlign: 'center',
                                         borderRadius: '12px',
@@ -128,6 +128,7 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({ nodeData, onCl
                                         justifyContent: 'center'
                                     }}>
                                         <img
+                                            draggable={false}
                                             src={imgSrc}
                                             alt={`Image ${idx + 1}`}
                                             style={{
@@ -260,13 +261,11 @@ export const NodeDetailModal: React.FC<NodeDetailModalProps> = ({ nodeData, onCl
                     )}
                 </div>
 
-                <div className="detail-footer">
-                    {showEditButton && (
+                {showEditButton && <div className="detail-footer">
                         <button className="btn-edit-node" onClick={() => { onClose(); onEdit(); }}>
                             <i className="ri-edit-line"></i> 수정하기
                         </button>
-                    )}
-                </div>
+                </div>}
             </div>
         </div>
     );

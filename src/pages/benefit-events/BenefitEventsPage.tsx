@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getVisibleDanceScopeOptions, isEventInDanceScope, normalizeVisibleDanceScope } from '../../utils/danceTaxonomy';
@@ -56,28 +56,13 @@ function getPlaceLabel(event: AppEvent) {
   return event.venue_name || event.location || event.address || '장소 미정';
 }
 
-function getEventPoster(event: AppEvent | null) {
+// Keep the lightweight list and original-size detail priorities independent.
+export function getBenefitEventThumbnail(event: AppEvent | null, failed?: ReadonlySet<string>, detail = false) {
   if (!event) return '';
-  return String(
-    event.image_full
-    || event.image
-    || event.image_medium
-    || event.image_thumbnail
-    || event.image_micro
-    || '',
-  ).trim();
-}
-
-export function getBenefitEventThumbnail(event: AppEvent | null) {
-  if (!event) return '';
-  return String(
-    event.image_thumbnail
-    || event.image_medium
-    || event.image_micro
-    || event.image
-    || event.image_full
-    || '',
-  ).trim();
+  const images = detail
+    ? [event.image_full, event.image, event.image_medium, event.image_thumbnail, event.image_micro]
+    : [event.image_thumbnail, event.image_medium, event.image_micro, event.image, event.image_full];
+  return images.map((url) => String(url || '').trim()).find((url) => url && !failed?.has(url)) || '';
 }
 
 function formatDateLabel(date: string) {
@@ -101,10 +86,13 @@ export default function BenefitEventsPage() {
   const [isEditingBenefit, setIsEditingBenefit] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [failedImageIds, setFailedImageIds] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+
+  const opener = useRef<HTMLButtonElement | null>(null);
 
   const closeDetail = () => {
     if (isSaving) return;
+    opener.current?.focus({ preventScroll: true });
     setSelectedEvent(null);
     setIsEditingBenefit(false);
     setSaveError('');
@@ -130,15 +118,8 @@ export default function BenefitEventsPage() {
     }
   };
 
-  const markImageFailed = (eventId: AppEvent['id']) => {
-    const id = String(eventId || '');
-    if (!id) return;
-    setFailedImageIds((current) => {
-      if (current.has(id)) return current;
-      const next = new Set(current);
-      next.add(id);
-      return next;
-    });
+  const markImageFailed = (url: string) => {
+    setFailedImages((current) => current.has(url) ? current : new Set(current).add(url));
   };
 
   const { data: events = [], isLoading, error } = useQuery({
@@ -163,9 +144,7 @@ export default function BenefitEventsPage() {
       });
   }, [events, today, danceScope]);
   useMarkBenefitEventsSeenOnVisit(benefitEvents, !isLoading && !error);
-  const selectedEventPoster = selectedEvent && !failedImageIds.has(String(selectedEvent.id || ''))
-    ? getEventPoster(selectedEvent)
-    : '';
+  const selectedEventPoster = getBenefitEventThumbnail(selectedEvent, failedImages, true);
   const selectedBenefitDetails = selectedEvent?.benefit_kind === 'free_event' ? selectedEvent.benefit_details : null;
 
   return (
@@ -174,10 +153,12 @@ export default function BenefitEventsPage() {
         <a draggable={false} className="benefit-events-back" href={`/?dance=${danceScope}`} aria-label="메인으로 이동">
           <i className="ri-arrow-left-line" aria-hidden="true" />
         </a>
-        <div>
-          <h1>무료, 할인 이벤트</h1>
-          <p>무료·할인 혜택과 정기권·시즌권·멤버십 판매</p>
-        </div>
+        <h1>무료·할인 이벤트</h1>
+        {!isLoading && !error && (
+          <section className="benefit-events-summary" aria-label="목록 요약">
+            {benefitEvents.length}개 수집
+          </section>
+        )}
       </header>
 
       <nav className="benefit-events-genres" aria-label="댄스 장르 선택">
@@ -204,12 +185,6 @@ export default function BenefitEventsPage() {
         ))}
       </nav>
 
-      <section className="benefit-events-summary" aria-label="목록 요약">
-        <strong>{benefitEvents.filter((event) => !isPastBenefitEvent(event, today)).length}</strong>
-        <span>오늘 이후</span>
-        <em>{benefitEvents.length}개 수집</em>
-      </section>
-
       {isLoading && <div className="benefit-events-status">불러오는 중...</div>}
       {error && <div className="benefit-events-status is-error">목록을 불러오지 못했습니다.</div>}
 
@@ -218,29 +193,17 @@ export default function BenefitEventsPage() {
           {benefitEvents.map((event, index) => {
             const benefitDetails = event.benefit_kind === 'free_event' ? event.benefit_details : null;
             const displayDate = getBenefitEventDisplayDate(event, today);
-            const isPast = isPastBenefitEvent(event, today);
-            const thumbnail = failedImageIds.has(String(event.id || ''))
-              ? ''
-              : getBenefitEventThumbnail(event);
+            const thumbnail = getBenefitEventThumbnail(event, failedImages);
 
             return (
               <li
                 key={event.id}
-                className={`benefit-event-item ${thumbnail ? 'has-image' : 'has-no-image'} ${isPast ? 'is-past' : 'is-current-or-future'}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => setSelectedEvent(event)}
-                onKeyDown={(keyboardEvent) => {
-                  if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
-                    keyboardEvent.preventDefault();
-                    setSelectedEvent(event);
-                  }
+                className={`benefit-event-item ${thumbnail ? 'has-image' : 'has-no-image'}`}
+                onClick={(mouseEvent) => {
+                  opener.current = mouseEvent.currentTarget.querySelector('button');
+                  setSelectedEvent(event);
                 }}
               >
-                <div className="benefit-event-date">
-                  <time dateTime={displayDate || undefined}>{formatDateLabel(displayDate)}</time>
-                  <span>{isPast ? '지난 이벤트' : '진행 예정'}</span>
-                </div>
                 {thumbnail ? (
                   <img
                     src={thumbnail}
@@ -248,33 +211,40 @@ export default function BenefitEventsPage() {
                     loading={index < 4 ? 'eager' : 'lazy'}
                     decoding="async"
                     draggable={false}
-                    onError={() => markImageFailed(event.id)}
+                    onError={() => markImageFailed(thumbnail)}
                   />
                 ) : null}
                 <div className="benefit-event-content">
                   <div className="benefit-event-kicker">
                     <span>{getKindLabel(event)}</span>
+                    <time dateTime={displayDate || undefined}>{formatDateLabel(displayDate)}</time>
                   </div>
-                  <h2>{benefitDetails?.title || event.title}</h2>
-                  <p>
-                    <i className="ri-map-pin-line" aria-hidden="true" />
-                    {getPlaceLabel(event)}
-                  </p>
+                  <h2>
+                    <button type="button" aria-haspopup="dialog" draggable={false}>
+                      {benefitDetails?.title || event.title}
+                    </button>
+                  </h2>
                   {benefitDetails ? (
                     <small className="benefit-event-offer">{benefitDetails.description}</small>
                   ) : event.description && <small>{event.description}</small>}
-                  {event.link1 && (
-                    <a
-                      draggable={false}
-                      href={event.link1}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(mouseEvent) => mouseEvent.stopPropagation()}
-                    >
-                      원본 링크
-                      <i className="ri-external-link-line" aria-hidden="true" />
-                    </a>
-                  )}
+                  <footer>
+                    <p>
+                      <i className="ri-map-pin-line" aria-hidden="true" />
+                      {getPlaceLabel(event)}
+                    </p>
+                    {event.link1 && (
+                      <a
+                        draggable={false}
+                        href={event.link1}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(mouseEvent) => mouseEvent.stopPropagation()}
+                      >
+                        원본 링크
+                        <i className="ri-external-link-line" aria-hidden="true" />
+                      </a>
+                    )}
+                  </footer>
                 </div>
               </li>
             );
@@ -298,37 +268,21 @@ export default function BenefitEventsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="benefit-event-modal-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !isEditingBenefit) closeDetail();
+            }}
           >
             <button
               type="button"
               className="benefit-event-modal-close"
+              autoFocus
+              draggable={false}
               onClick={closeDetail}
               disabled={isSaving}
               aria-label="상세창 닫기"
             >
               <i className="ri-close-line" aria-hidden="true" />
             </button>
-            <div className="benefit-event-kicker">
-              <span>{getKindLabel(selectedEvent)}</span>
-            </div>
-            <h2 id="benefit-event-modal-title">{selectedBenefitDetails?.title || selectedEvent.title}</h2>
-            {isAdmin && (
-              <div className="benefit-event-admin-actions">
-                {String(selectedEvent.id).startsWith('oneday-') ? (
-                  <Link draggable={false} to={`/oneday-recruits?dance=${danceScope}`}>원데이 모집 수정</Link>
-                ) : (
-                  <>
-                    <button type="button" draggable={false} onClick={() => setIsEditingBenefit(true)}>
-                      혜택 분류 수정
-                    </button>
-                    <Link draggable={false} to={`/calendar?id=${encodeURIComponent(String(selectedEvent.id))}&dance=${danceScope}`}>
-                      일정 수정 화면
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
-            {saveError && <p role="alert">{saveError}</p>}
             {selectedEventPoster && (
               <a
                 draggable={false}
@@ -342,7 +296,7 @@ export default function BenefitEventsPage() {
                   src={selectedEventPoster}
                   alt={`${selectedEvent.title} 포스터`}
                   draggable={false}
-                  onError={() => markImageFailed(selectedEvent.id)}
+                  onError={() => markImageFailed(selectedEventPoster)}
                 />
                 <span>
                   <i className="ri-zoom-in-line" aria-hidden="true" />
@@ -350,23 +304,46 @@ export default function BenefitEventsPage() {
                 </span>
               </a>
             )}
-            <dl>
-              <div>
-                <dt>일정</dt>
-                <dd>{formatDateLabel(getBenefitEventDisplayDate(selectedEvent, today))}</dd>
+            <div className="benefit-event-modal-content">
+              <div className="benefit-event-kicker">
+                <span>{getKindLabel(selectedEvent)}</span>
               </div>
-              <div>
-                <dt>장소</dt>
-                <dd>{getPlaceLabel(selectedEvent)}</dd>
-              </div>
-            </dl>
-            <p>{selectedBenefitDetails?.description || selectedEvent.description || '등록된 상세 설명이 없습니다.'}</p>
-            {selectedEvent.link1 && (
-              <a draggable={false} href={selectedEvent.link1} target="_blank" rel="noreferrer">
-                원본 링크
-                <i className="ri-external-link-line" aria-hidden="true" />
-              </a>
-            )}
+              <h2 id="benefit-event-modal-title">{selectedBenefitDetails?.title || selectedEvent.title}</h2>
+              {isAdmin && (
+                <div className="benefit-event-admin-actions">
+                  {String(selectedEvent.id).startsWith('oneday-') ? (
+                    <Link draggable={false} to={`/oneday-recruits?dance=${danceScope}`}>원데이 모집 수정</Link>
+                  ) : (
+                    <>
+                      <button type="button" draggable={false} onClick={() => setIsEditingBenefit(true)}>
+                        혜택 분류 수정
+                      </button>
+                      <Link draggable={false} to={`/calendar?id=${encodeURIComponent(String(selectedEvent.id))}&dance=${danceScope}`}>
+                        일정 수정 화면
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+              {saveError && <p role="alert">{saveError}</p>}
+              <dl>
+                <div>
+                  <dt>일정</dt>
+                  <dd>{formatDateLabel(getBenefitEventDisplayDate(selectedEvent, today))}</dd>
+                </div>
+                <div>
+                  <dt>장소</dt>
+                  <dd>{getPlaceLabel(selectedEvent)}</dd>
+                </div>
+              </dl>
+              {selectedEvent.link1 && (
+                <a draggable={false} href={selectedEvent.link1} target="_blank" rel="noreferrer">
+                  원본 링크
+                  <i className="ri-external-link-line" aria-hidden="true" />
+                </a>
+              )}
+              <p>{selectedBenefitDetails?.description || selectedEvent.description || '등록된 상세 설명이 없습니다.'}</p>
+            </div>
           </section>
         </div>,
         document.body,

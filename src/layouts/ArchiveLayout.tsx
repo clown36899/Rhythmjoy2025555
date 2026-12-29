@@ -1,10 +1,11 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { isLegacyIOS } from '../lib/pwaDetect';
 import './ArchiveLayout.css';
 
 const ArchiveLayout = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const shellContext = useOutletContext();
     const currentPath = location.pathname;
 
     // Layout class management is now handled by MobileShell based on route
@@ -58,7 +59,7 @@ const ArchiveLayout = () => {
             )}
 
             <main className={`archive-content ${currentPath.startsWith('/history') ? 'is-history' : 'is-learning'}`}>
-                <Outlet />
+                <Outlet context={currentPath.startsWith('/history') ? shellContext : undefined} />
             </main>
         </div>
     );

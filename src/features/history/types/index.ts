@@ -59,7 +59,7 @@ export interface HistoryNodeData {
     onEdit?: (data: HistoryNodeData) => void;
     onViewDetail?: (data: HistoryNodeData) => void;
     onPlayVideo?: (url: string, playlistId?: string | null, linkedVideoId?: string | null) => void;
-    onPreviewLinkedResource?: (id: string, type: string, title: string) => void;
+    onPreviewLinkedResource?: (id: string, type: string, title: string, source?: HistoryNodeData) => void;
     onNavigate?: (id: string | null, title: string) => void;
 
     isSelectionMode?: boolean;
