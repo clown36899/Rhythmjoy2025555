@@ -2603,6 +2603,17 @@ assert.deepEqual(
   ['2026-09-09'],
   'completeness expectations must reuse deadline filtering even when the following section repeats Social DJ',
 );
+const prizeNotice = '11/6 소셜 경품 ◆ 이용권 1장 (12.31까지 사용) ◆ 2/28 다른 파티 초대권 1장';
+const prizeDates = ['2026-11-06', '2026-12-31', '2027-02-28'];
+assert.deepEqual(filterDeadlineOnlyEventDates(prizeDates, prizeNotice, 'social'), ['2026-11-06']);
+assert.deepEqual(filterDeadlineOnlyEventDates(prizeDates, prizeNotice + '\n12/31 송년 소셜 DJ 하나', 'social'), prizeDates.slice(0, 2));
+assert.equal(isDeadlineOnlyEventDate(prizeNotice + '\n2025.12.31 파티', '2026-12-31', 'social'), true);
+assert.equal(isDeadlineOnlyEventDate(prizeNotice, '2026-12-03', 'social'), false);
+assert.equal(isDeadlineOnlyEventDate(prizeNotice, '2026-02-31', 'social'), false);
+assert.equal(isDeadlineOnlyEventDate('쿠폰 유효기간: 12월 31일', '2026-12-31', 'social'), true);
+assert.equal(isDeadlineOnlyEventDate('12/31 소셜 DJ 하루 경품 추첨 초대권 1장', '2026-12-31', 'social'), false);
+assert.equal(isDeadlineOnlyEventDate('정기권 11.6~12.31까지 사용', '2026-12-31', 'sale'), false);
+
 const inTheMoodSlowSocialNotice = [
   'Slow Social 2026.08.22(토)',
   '슬로우소셜 사전신청 https://litt.ly/sllim',

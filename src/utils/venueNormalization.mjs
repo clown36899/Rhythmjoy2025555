@@ -59,6 +59,28 @@ export function venueEvidenceIncludes(evidence, venue) {
   return false;
 }
 
+// A source or venue label can be prepended to every extracted occurrence.
+// Only the original header between this date and its first DJ identifies a
+// competing venue. Text after the DJ may be a name, directions or promotion.
+export function conflictingDatedSocialVenue(evidence, date, venue) {
+  if (!venue || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const [year, month, day] = date.split('-').map(Number);
+  const raw = String(evidence || '').normalize('NFKC');
+  const dates = [...raw.matchAll(/(?<!\d)(?:(20\d{2})\s*[./년-]\s*)?(0?[1-9]|1[0-2])\s*[./월-]\s*(\d{1,2})(?!\d|\s*주)/g)];
+  for (const [i, match] of dates.entries()) {
+    if ((match[1] && Number(match[1]) !== year) || Number(match[2]) !== month || Number(match[3]) !== day) continue;
+    const section = raw.slice(match.index + match[0].length, dates[i + 1]?.index);
+    const dj = section.search(/(?<![A-Za-z0-9가-힣])(?:D\s*J(?![A-Za-z])|디제이)/i);
+    if (dj < 1 || dj > 100) continue;
+    const heading = section.slice(0, dj);
+    if (venueEvidenceIncludes(heading, venue)) continue;
+    for (const [, name] of CANONICAL_VENUE_ALIASES) {
+      if (venueEvidenceIncludes(heading, name) && !venueEvidenceIncludes(venue, name)) return name;
+    }
+  }
+  return '';
+}
+
 export function normalizeVenueName(value) {
   const safe = toMapSafeVenueName(value);
   return compactVenueText(safe)

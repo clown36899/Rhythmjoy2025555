@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { isAutomaticCollectionActivityEnabled } from '../../scripts/ingestion/collection-registry.mjs';
-import { toMapSafeVenueName, normalizeVenueStructuredData, venueEvidenceIncludes } from '../../src/utils/venueNormalization.mjs';
+import { toMapSafeVenueName, normalizeVenueStructuredData, venueEvidenceIncludes, conflictingDatedSocialVenue } from '../../src/utils/venueNormalization.mjs';
 import { deleteEventsAsAdmin, findAdminDeletedEvent } from './admin-event-deletion.js';
 import { benefitFieldsFromStructuredData } from './ingestion-benefit-fields.js';
 import fs from 'node:fs/promises';
@@ -27,6 +27,7 @@ import {
 import { findGeneratedRegularSocialReplacements, runRegularSocialReconciliation } from './regular-social-reconciler.js';
 import {
   getIngestionCandidateExclusionReason,
+  isPrizeOnlySocialDate,
   isVenueRentalAvailabilityNotice,
 } from './ingestion-candidate-policy.js';
 import {
@@ -1692,8 +1693,15 @@ export function validateAutomaticRegistrationCandidate(scrapedEvent) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(date) && !evidenceExplicitlyContainsCandidateDate(normalizedEvidence, date)) {
     reasons.push(`${deterministicDateScopedSocial ? 'stored source' : 'AI evidence'} does not explicitly contain the candidate date`);
   }
+  if (activity === 'social' && isPrizeOnlySocialDate(scrapedEvent.extracted_text, date)) {
+    reasons.push('social date appears only as a voucher deadline or giveaway in the source');
+  }
   if (venue && !venueEvidenceIncludes(normalizedEvidence, venue)) {
     reasons.push(`${deterministicDateScopedSocial ? 'stored source' : 'AI evidence'} does not explicitly contain the candidate venue`);
+  }
+  if (deterministicDateScopedSocial) {
+    const conflict = conflictingDatedSocialVenue(scrapedEvent.extracted_text, date, venue);
+    if (conflict) reasons.push('dated DJ schedule names a different venue: ' + conflict);
   }
   if (!deterministicGraduationSocial && djs.some((dj) => !normalizedEvidence.includes(dj.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase()))) {
     reasons.push(`${deterministicDateScopedSocial ? 'stored source' : 'AI evidence'} does not explicitly contain every candidate DJ`);

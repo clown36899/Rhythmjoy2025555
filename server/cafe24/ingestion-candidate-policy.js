@@ -21,6 +21,38 @@ function candidateText(candidate = {}) {
   ].filter(Boolean).join('\n').normalize('NFKC');
 }
 
+// Inspect each occurrence in the source, before titles or DJs are inferred.
+// One independent mention (e.g. another date block on a poster) must survive.
+export function isPrizeOnlySocialDate(text, date) {
+  const source = String(text || '').normalize('NFKC');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/사용|이용|유효|교환|초대권|입장권|관람권/.test(source)) return false;
+
+  const [year, month, day] = date.split('-').map(Number);
+  const tokens = [...source.matchAll(/(?<!\d)(?:(20\d{2}|2\d)\s*[./년-]\s*)?(\d{1,2})\s*[./월-]\s*(\d{1,2})(?!\d)(?:\s*일)?/g)];
+  let matched = false;
+  for (const [index, token] of tokens.entries()) {
+    if (+token[2] !== month || +token[3] !== day || (token[1] && +token[1] % 100 !== year % 100)) continue;
+    matched = true;
+    const start = token.index;
+    const end = start + token[0].length;
+    const previous = tokens[index - 1];
+    const before = source.slice(Math.max(start - 60, previous ? previous.index + previous[0].length : 0), start)
+      .split(/[◆◇▪•🟣|;]/u).pop().trim();
+    const after = source.slice(end, Math.min(end + 60, tokens[index + 1]?.index ?? source.length))
+      .split(/[◆◇▪•🟣|;]/u)[0].trim().replace(/^\([월화수목금토일](?:요일)?\)\s*/, '');
+    const validity = /^(?:까지\s*(?:사용|이용|교환|유효)|(?:사용|이용|교환)\s*(?:마감|기한|가능\s*기한))/.test(after)
+      || /(?:사용|이용|유효|교환)\s*(?:기한|기간|마감)\s*[:(~-]?\s*$/.test(before)
+      || (/(?:권|쿠폰|바우처)[^.!?\n]{0,16}$/.test(before) && /^까지/.test(after));
+    if (validity) continue;
+
+    const prize = /(?:초대권|입장권|관람권)\s*(?:\d+\s*(?:장|매)|증정|추첨)/.test(after)
+      && /경품|추첨|증정|선물|당첨/.test(source.slice(Math.max(0, start - 400), end + after.length));
+    if (!prize || /(?:일시|행사일|공연일|소셜\s*일정)\s*[:-]?$/.test(before)
+        || /(?:\bDJ\b|디제이|소셜\s*진행|개최|열립니다|경품\s*추첨)/i.test(after)) return false;
+  }
+  return matched;
+}
+
 function normalizedPublicationDate(rawValue = '') {
   const raw = String(rawValue || '').trim();
   if (!raw) return '';

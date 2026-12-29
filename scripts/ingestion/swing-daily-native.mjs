@@ -904,10 +904,10 @@ function extractDates(text = '') {
   const raw = compactText(text);
   const dates = [];
   const isTimeContext = (index, length) => {
-    const context = raw.slice(Math.max(0, index - 10), Math.min(raw.length, index + length + 10));
-    return /(?:오전|오후|저녁|am|pm)\s*$/i.test(context.slice(0, 10))
-      || /^\s*(?:시|:|\d{2}\b)/.test(context.slice(10))
-      || /\d{1,2}\s*[:：]\s*\d{2}/.test(context);
+    const before = raw.slice(Math.max(0, index - 10), index);
+    const after = raw.slice(index + length, index + length + 10);
+    return /(?:오전|오후|저녁|am|pm)\s*$/i.test(before)
+      || /^\s*(?:시(?!작)|[:：]\s*\d{2})/.test(after);
   };
 
   // Full-year poster dates only: do not interpret a time such as "09 15" as a date.
@@ -1204,7 +1204,8 @@ function extractHappyHallWeeklySocialItems(raw = '', source, publishedAt = '') {
   const sourceValue = `${source?.id || ''} ${source?.name || ''}`;
   if (!/(happyhall2004|neo_swing|neoswing|해피홀|네오스윙)/i.test(sourceValue)) return [];
   if (!/(금\s*햅|일\s*햅|해피홀|happy\s*hall|DJ|디제이)/i.test(raw)) return [];
-  const dates = alignYearlessDatesToPublication(extractDates(raw), raw, publishedAt)
+  // Filter before matching by index. A spent event must not donate its DJ to a prize.
+  const dates = alignYearlessDatesToPublication(filterDeadlineOnlyEventDates(extractDates(raw), raw, 'social'), raw, publishedAt)
     .filter((date) => isCollectableDate(date, { today }))
     .slice(0, 4);
   const djs = inferDjs(raw);

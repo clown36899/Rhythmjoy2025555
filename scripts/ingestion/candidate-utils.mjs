@@ -1,4 +1,4 @@
-import { toMapSafeVenueName } from '../../src/utils/venueNormalization.mjs';
+import { toMapSafeVenueName, conflictingDatedSocialVenue } from '../../src/utils/venueNormalization.mjs';
 export { toMapSafeVenueName } from '../../src/utils/venueNormalization.mjs';
 import crypto from 'node:crypto';
 import {
@@ -6,7 +6,7 @@ import {
   findSourceForCandidate,
   getExcludedSourceReason,
 } from './collection-registry.mjs';
-import { getIngestionCandidateExclusionReason } from '../../server/cafe24/ingestion-candidate-policy.js';
+import { getIngestionCandidateExclusionReason, isPrizeOnlySocialDate } from '../../server/cafe24/ingestion-candidate-policy.js';
 import {
   buildIngestionContentCollisionId,
   ingestionRowsContentCompatible,
@@ -1181,8 +1181,9 @@ function hasStrongEventDateContext(context = '', date = '') {
   ));
 }
 
-export function isDeadlineOnlyEventDate(text = '', date = '', activity = '') {
+export function isDeadlineOnlyEventDate(text = '', date = '', activity = '', sourceText = text) {
   if (!date) return false;
+  if (activity === 'social' && isPrizeOnlySocialDate(sourceText, date)) return true;
   const contexts = contextsAroundDate(text, date);
   if (!contexts.length) return false;
   const deadlineRe = /마감|얼리\s*버드|얼리버드|입금|결제|할인|등록|신청|접수|납부|deadline|early\s*bird|payment/i;
@@ -1726,7 +1727,7 @@ export function validateCandidate(candidate, { today = todayISO() } = {}) {
   if (date && statedDay && statedDay !== weekdayLabelForDate(date)) {
     errors.push(`event weekday mismatch: ${date} is ${weekdayLabelForDate(date)}, not ${statedDay}`);
   }
-  if (isDeadlineOnlyEventDate(text, date, taxonomy.activity_type)) {
+  if (isDeadlineOnlyEventDate(text, date, taxonomy.activity_type, candidate.extracted_text || text)) {
     errors.push('event date looks like a deadline/registration/payment date, not an actual event date');
   }
   if (looksLikeDateFromNoticeOrBoardChrome(text, date, taxonomy.activity_type)) {
@@ -2073,6 +2074,10 @@ export function evaluateAutoRegistrationReadiness(rawCandidate, config = {}) {
   }
   if (activity === 'social' && djs.length === 0 && !isAiGroundedDjlessSocial(candidate)) {
     reasons.push('social auto-registration requires a DJ or double-verified poster evidence');
+  }
+  if (activity === 'social' && sd.evidence_scope === 'date_scoped_social') {
+    const conflict = conflictingDatedSocialVenue(candidate.extracted_text, sd.date, venue);
+    if (conflict) reasons.push('dated DJ schedule names a different venue: ' + conflict);
   }
   if (activity === 'social' && hasMalformedDj(candidate)) {
     reasons.push('social auto-registration requires a clean DJ name');

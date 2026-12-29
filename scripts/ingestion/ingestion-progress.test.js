@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { automaticSocialCollectionEnabled, isAutomaticCollectionActivityEnabled, findSourceById } from './collection-registry.mjs';
 import { isNaverAdministrativeNoticeText, naverScheduleOverviewPriority, readNaverArticleListDocument } from './benefit-search-utils.mjs';
 import { normalizeSourceUrl } from './candidate-utils.mjs';
+import { alignYearlessDatesToPublication, isCollectableDate } from './candidate-utils.mjs';
 import { stripRepeatedDjContext, stripNaverCafeMemberPrefix, filterDeadlineOnlyEventDates, prepareCandidate, buildCafe24Payload, toMapSafeVenueName, extractExplicitClosureDates, resolveSourceVenueEvidence } from './candidate-utils.mjs';
 import {
   buildIngestionProgressState, completedDocumentKeys, ingestionItemKey,
@@ -178,6 +179,27 @@ it('accepts a text-only official closure only for its own unresolved generated o
   }
   h.loadPublicEventsForDates.mockRejectedValueOnce(new Error('verification unavailable'));
   await expect(read()).rejects.toThrow('verification unavailable');
+});
+
+it('keeps the DJ on the actual social, never on its prizes after the event expires', () => {
+  const h = nativeContext({
+    today: '2026-10-26', maxFutureDays: 180, exceptionBacktest: false, exceptionLookbackDays: 0,
+    getYearForMonth: n => n < 10 ? 2027 : 2026, filterDeadlineOnlyEventDates, isCollectableDate,
+    alignYearlessDatesToPublication, stripRepeatedDjContext, stripNaverCafeMemberPrefix,
+    looksLikeNaverCafeChromeLine: () => false, leadingDateTitleRe: /^\d{1,2}[./]/,
+  });
+  vm.runInContext(functions(['inferDjs', 'compactText', 'unique', 'isoDate', 'inferFee', 'explicitDateListEvidence',
+    'dayLabelFromISO', 'socialDayTitle', 'extractDates', 'extractHappyHallWeeklySocialItems']), h);
+  const source = { id: 'happyhall2004', name: '해피홀', venue: '해피홀' };
+  const text = '해피홀 댄스 파티 경품 추첨 ◆ 식사권 (12.31까지 사용) ◆ 이용권 1장 (12.31까지 사용) '
+    + '◆ 2/28 다른 장소 파티 초대권 1장 ◆ 일시: 11/6 (금) 8:30 DJ: 메이저';
+  const collect = () => h.extractHappyHallWeeklySocialItems(text, source, '2026-10-26T07:43:28Z');
+  expect(collect().map(item => item.date)).toEqual(['2026-11-06']);
+  h.today = '2026-11-07';
+  expect(collect()).toEqual([]);
+  h.today = '2026-12-29';
+  expect(collect()).toEqual([]);
+  expect(h.extractDates('오후 09.15 시작, 12.31(목) 19:00 소셜')).toEqual(['2026-12-31']);
 });
 
 it('reads the last successful and current social DJs without accepting OCR fee headings as performers', () => {

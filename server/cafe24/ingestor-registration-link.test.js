@@ -860,6 +860,25 @@ describe('ingestor registration linkage', () => {
     expect(validation.eventData).not.toHaveProperty('time');
   });
 
+  it('checks the candidate date and venue together even when the collector already marked a social ready', () => {
+    const candidate = {
+      status: 'pending', source_id: 'kyungsunghall', poster_url: 'https://example.com/poster.jpg',
+      auto_registration: { ready: true, mode: 'shadow', source_id: 'kyungsunghall' },
+      extracted_text: '경성홀\n경성홀\n12.31\nTHU | 사당 사보이 볼룸 DJ 단미 · DJ 쓴귤 한 해의 마지막 밤',
+      structured_data: {
+        date: '2026-12-31', title: '경성홀 목요 소셜', event_type: '소셜', activity_type: 'social',
+        venue_name: '경성홀', venue_provenance: 'source_text', evidence_scope: 'date_scoped_social', djs: ['단미', '쓴귤'],
+      },
+    };
+    expect(validateAutomaticRegistrationCandidate(candidate)).toMatchObject({
+      ok: false, reasons: ['dated DJ schedule names a different venue: 사보이볼룸'],
+    });
+    // The heading of another date and prose after a DJ do not name this occurrence's venue.
+    expect(validateAutomaticRegistrationCandidate({
+      ...candidate, extracted_text: '경성홀 12.31 DJ 단미 · DJ 쓴귤 사보이 볼룸 소개 01.01 사보이 볼룸 DJ 루비',
+    }).ok).toBe(true);
+  });
+
   it('registers an official date-scoped monthly social without depending on AI availability', () => {
     const validation = validateAutomaticRegistrationCandidate({
       id: 'swingtown-monthly-2026-08-25',
@@ -1200,6 +1219,26 @@ describe('ingestor registration linkage', () => {
       location: '인더무드신림',
       image: null,
     });
+  });
+
+  it('rechecks the original prize context even when the supplied title or AI quote looks decisive', () => {
+    const source = '해피홀 소셜 DJ 메이저 경품 ◆ 이용권 (12.31까지 사용) ◆ 일시: 11/6 (금)';
+    const reason = 'social date appears only as a voucher deadline or giveaway in the source';
+    for (const scope of ['date_scoped_social', 'ai_grounded_social']) {
+      const candidate = {
+        source_id: 'happyhall2004', source_url: 'https://www.instagram.com/happyhall2004/p/example/',
+        poster_url: 'https://example.com/social.webp', extracted_text: source,
+        auto_registration: { ready: true, mode: 'shadow', source_id: 'happyhall2004', ai_verified: true, ai_confidence: 0.99 },
+        structured_data: { title: '12.31 해피홀 소셜', activity_type: 'social', date: '2026-12-31',
+          venue_name: '해피홀', venue_provenance: 'source_text', djs: ['메이저'], evidence_scope: scope,
+          ai_evidence_quotes: ['해피홀 소셜 DJ 메이저', '12.31'] },
+      };
+      const blocked = validateAutomaticRegistrationCandidate(candidate);
+      expect(blocked.ok).toBe(false);
+      expect(blocked.reasons).toContain(reason);
+      expect(validateAutomaticRegistrationCandidate({ ...candidate,
+        extracted_text: source + '\n12/31 해피홀 송년 소셜 DJ 메이저' }).reasons).not.toContain(reason);
+    }
   });
 
   it('registers a poster-grounded InTheMood social without an AI dependency', () => {
