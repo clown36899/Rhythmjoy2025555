@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { getCalendarTodayDateKey } from '../../../utils/calendarEventVisibility';
@@ -32,13 +32,18 @@ describe('weekly social board', () => {
             { ...venue, id: 2, date: dates[1], genre: '휴무' },
             { ...venue, id: 3, date: dates[2] },
         ] as Event[];
+        const open = vi.fn();
         const { getByLabelText, getByRole } = render(<MemoryRouter>
-            <WeeklySocialBoard events={records} scope="swing" hasFavorites onEventClick={vi.fn()} />
+            <WeeklySocialBoard events={records} scope="swing" hasFavorites onEventClick={open} />
         </MemoryRouter>);
         expect(getByRole('link', { name: '내 즐겨찾기' })).toHaveAttribute('href', '/?view=favorites&dance=swing');
         expect(getByLabelText(/해피홀 월요일/)).toHaveTextContent('?');
         expect(getByLabelText(/해피홀 화요일/)).toHaveTextContent('쉼');
         expect(getByLabelText(/해피홀 수요일/)).toHaveTextContent('●');
         expect(getByLabelText(/해피홀 목요일 미등록/)).toBeDisabled();
+        for (const day of ['월', '화', '수', '목']) {
+            fireEvent.click(getByLabelText(new RegExp('해피홀 ' + day + '요일')));
+        }
+        expect(open.mock.calls.map(([event]) => event)).toEqual(records);
     });
 });

@@ -1,10 +1,10 @@
 :root {
-  --bill-bg:#191a1e; --bill-panel:#262930; --bill-rule:#393e48;
-  --bill-fg:#f8f9fc; --bill-sub:#bec5d3; --bill-accent:#acc8ff;
-  --bill-current:#273752; --bill-on:#111927; --bill-guide:#f7d28c; --bill-off:#ff949e;
+  --bill-bg:#141921; --bill-panel:#222b38; --bill-rule:#354151;
+  --bill-fg:#f5f8fd; --bill-sub:#becbdc; --bill-accent:#9bcaff;
+  --bill-current:#213b57; --bill-on:#0e233b; --bill-guide:#ffc674; --bill-off:#ff989a;
 }
 :root[data-theme="light"] {
-  --bill-bg:#faf6eb; --bill-panel:#eee8dc; --bill-rule:#d6cfc1;
-  --bill-fg:#292620; --bill-sub:#625d54; --bill-accent:#a2341b;
-  --bill-current:#f8dfce; --bill-on:white; --bill-guide:#825303; --bill-off:#a42226;
+  --bill-bg:#fcfaf6; --bill-panel:#f1ede6; --bill-rule:#dbd5ca;
+  --bill-fg:#28241f; --bill-sub:#625a51; --bill-accent:#a6381d;
+  --bill-current:#f8e2d5; --bill-on:white; --bill-guide:#80541a; --bill-off:#af243c;
 }

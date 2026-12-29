@@ -166,7 +166,11 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
                     return <button type="button" disabled={!items.length} key={dates[i]}
                         className={(state?.tone ?? '') + (selected === dates[i] ? ' selected' : '')}
                         aria-label={venue + ' ' + weekdays[i] + '요일 ' + text}
-                        onClick={() => { setSelected(dates[i]); setSelection({ date: dates[i], title: venue, items }); }}>
+                        onClick={() => {
+                            setSelected(dates[i]);
+                            if (items.length === 1) onEventClick(items[0]);
+                            else setSelection({ date: dates[i], title: venue, items });
+                        }}>
                         {state?.symbol ?? (items.length ? items.length + '건' : '')}
                     </button>;
                 })}

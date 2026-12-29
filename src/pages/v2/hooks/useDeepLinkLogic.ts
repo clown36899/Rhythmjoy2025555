@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useCallback } from "react";
+import { fetchCafe24EventById, isCafe24EventsBackendEnabled } from "../../../lib/cafe24EventsApi";
 import { cafe24 } from "../../../lib/cafe24Client";
 import type { Event as AppEvent } from "../../../lib/cafe24Client";
 
@@ -25,7 +26,8 @@ export function useDeepLinkLogic({ setCurrentMonth }: UseDeepLinkLogicProps) {
     // Scroll to event in preview mode with horizontal scroll support
     const scrollToEventInPreview = useCallback((eventId: number | string) => {
         const scrollToEvent = (retries = 10) => {
-            const eventCard = document.querySelector(`[data-event-id="${eventId}"]`);
+            const selector = `[data-event-id="${CSS.escape(String(eventId))}"]`;
+            const eventCard = document.querySelector(selector);
 
             if (eventCard) {
                 // First, do vertical scroll to bring section into view
@@ -38,7 +40,7 @@ export function useDeepLinkLogic({ setCurrentMonth }: UseDeepLinkLogicProps) {
 
                 // Then, wait a bit and do horizontal scroll
                 setTimeout(() => {
-                    const freshEventCard = document.querySelector(`[data-event-id="${eventId}"]`);
+                    const freshEventCard = document.querySelector(selector);
                     if (!freshEventCard || !freshEventCard.isConnected) return;
 
                     // Find the horizontal scroll container (correct class name)
@@ -80,11 +82,13 @@ export function useDeepLinkLogic({ setCurrentMonth }: UseDeepLinkLogicProps) {
     // QR Code & Deep Link Handling
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
-        const eventId = params.get("event");
+        const eventId = params.get("event")?.trim();
         const source = params.get("from");
 
         if (eventId) {
-            const id = parseInt(eventId);
+            // Cafe24 IDs include UUIDs and regular-social:<rule>:<date>. Never truncate a prefix.
+            const id = eventId.replace(/^social-/, "");
+            if (!id || id === "." || id === "..") return;
             const isQrOrEdit = source === "qr" || source === "edit";
 
             if (isQrOrEdit) {
@@ -94,11 +98,9 @@ export function useDeepLinkLogic({ setCurrentMonth }: UseDeepLinkLogicProps) {
 
             const loadEventAndScroll = async () => {
                 try {
-                    const { data: event } = await cafe24
-                        .from("events")
-                        .select("id,title,date,start_date,end_date,event_dates,time,location,location_link,category,genre,price,image,image_micro,image_thumbnail,image_medium,image_full,video_url,description,organizer,organizer_name,capacity,registered,link1,link2,link3,link_name1,link_name2,link_name3,created_at,updated_at,user_id,venue_id,venue_name,venue_custom_link,scope,group_id")
-                        .eq("id", id)
-                        .maybeSingle();
+                    const event = isCafe24EventsBackendEnabled
+                        ? await fetchCafe24EventById(id)
+                        : (await cafe24.from("events").select("*").eq("id", id).maybeSingle()).data;
 
                     if (event) {
                         if (isQrOrEdit) {

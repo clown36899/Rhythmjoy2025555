@@ -8,6 +8,7 @@ import type { Event as BaseEvent } from '../../../lib/cafe24Client';
 import { useDefaultThumbnail } from '../../../hooks/useDefaultThumbnail';
 import { getEventThumbnail } from '../../../utils/getEventThumbnail';
 import { formatDateForInput } from '../../../utils/fileUtils';
+import { normalizeEventId } from '../../../utils/eventMutationSync';
 import { parseMultipleContacts, copyToClipboard } from '../../../utils/contactLink';
 import { logEvent, logPageView } from '../../../lib/analytics';
 import "../../../styles/domains/events.css";
@@ -1860,9 +1861,9 @@ export default function EventDetailModal({
                   )}
 
                   {((!isRegularGuide && selectedEvent.description) || isSelectionMode) && (
-                    <DescriptionContainer className="EDM-divider EDM-description">
+                    <DescriptionContainer className="EDM-divider EDM-description" open={DescriptionContainer === 'details' || undefined}>
                       {isSocialDetail && !isSelectionMode && (
-                        <summary>공지 내용 보기 <i className="ri-arrow-down-s-line" aria-hidden="true" /></summary>
+                        <summary>공지 내용 <i className="ri-arrow-down-s-line" aria-hidden="true" /></summary>
                       )}
                       <div className="EDM-infoItem">
                         <i className="ri-file-text-line EDM-infoIcon"></i>
@@ -2128,44 +2129,46 @@ export default function EventDetailModal({
                 <button
                   onClick={async (e) => {
                     e.stopPropagation();
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('event', selectedEvent.id.toString());
+                    const button = e.currentTarget;
+                    const url = new URL('/', window.location.origin);
+                    url.searchParams.set('event', normalizeEventId(selectedEvent.id) ?? String(selectedEvent.id));
                     const shareUrl = url.toString();
+                    const date = selectedEvent.date || selectedEvent.start_date;
+                    const text = [
+                      selectedEvent.title,
+                      selectedEvent.location && `📍 ${selectedEvent.location}`,
+                      date && `📅 ${date}`,
+                    ].filter(Boolean).join('\n');
 
-                    const shareTitle = selectedEvent.title;
-                    const shareText = `${selectedEvent.title}\n📍 ${selectedEvent.location}\n📅 ${selectedEvent.date || selectedEvent.start_date}`;
-
-                    try {
-                      if (navigator.share) {
-                        await navigator.share({
-                          title: shareTitle,
-                          text: shareText,
-                          url: shareUrl,
-                        });
-                      } else {
-                        await navigator.clipboard.writeText(shareUrl);
-                        const button = e.currentTarget;
-                        button.classList.remove('share');
-                        button.classList.add('share', 'copied');
-                        const icon = button.querySelector('i');
-                        if (icon) {
-                          icon.classList.remove('ri-share-line');
-                          icon.classList.add('ri-check-line');
-                        }
-                        setTimeout(() => {
-                          button.classList.remove('copied');
-                          if (icon) {
-                            icon.classList.remove('ri-check-line');
-                            icon.classList.add('ri-share-line');
-                          }
-                        }, 2000);
-                      }
-                    } catch (err) {
-                      if ((err as Error).name !== 'AbortError') {
-                        console.error("공유 실패:", err);
-                        alert("카카오톡에서는 공유 기능이 제한됩니다.\n\n우측 상단 메뉴(⋮)에서\n'다른 브라우저로 열기'를 선택한 후\n공유해주세요.");
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({ title: selectedEvent.title, text, url: shareUrl });
+                        return;
+                      } catch (error) {
+                        if ((error as Error).name === 'AbortError') return;
                       }
                     }
+
+                    try {
+                      if (!navigator.clipboard?.writeText) {
+                        window.prompt('일정 링크를 복사해 주세요.', shareUrl);
+                        return;
+                      }
+                      await copyToClipboard(shareUrl);
+                    } catch {
+                      window.prompt('일정 링크를 복사해 주세요.', shareUrl);
+                      return;
+                    }
+                    if (!button.isConnected) return;
+                    button.classList.add('copied');
+                    button.setAttribute('aria-label', '링크 복사 완료');
+                    const icon = button.querySelector('i');
+                    icon?.classList.replace('ri-share-line', 'ri-check-line');
+                    setTimeout(() => {
+                      button.classList.remove('copied');
+                      button.removeAttribute('aria-label');
+                      icon?.classList.replace('ri-check-line', 'ri-share-line');
+                    }, 2000);
                   }}
                   className="EDM-actionBtn is-share"
                   title="공유하기"

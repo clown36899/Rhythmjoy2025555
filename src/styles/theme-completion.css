@@ -1,4 +1,24 @@
-/* Site-wide dark/light completion overrides. */
+@import './billboardPalette.css';
+
+/* Shared shell, route content and portals switch on the same theme attribute. */
+html[data-theme]:not(.kiosk-link-router-active) {
+  --bg-base: var(--bill-bg);
+  --bg-deep: var(--bill-bg);
+  --bg-surface-1: color-mix(in srgb, var(--bill-bg), white 3%);
+  --bg-surface-2: var(--bill-panel);
+  --bg-surface-3: color-mix(in srgb, var(--bill-panel), var(--bill-fg) 7%);
+  --bg-input: var(--bill-panel);
+  --bg-card: var(--bg-surface-1);
+  --bg-modal: var(--bg-surface-1);
+  --bg-hover: var(--bill-current);
+  --text-primary: var(--bill-fg);
+  --text-secondary: var(--bill-sub);
+  --text-tertiary: color-mix(in srgb, var(--bill-sub), var(--bill-bg) 12%);
+  --border-primary: var(--bill-rule);
+  --border-secondary: color-mix(in srgb, var(--bill-rule), transparent 18%);
+  --header-bg-color: var(--bill-bg);
+}
+
 
 html[data-theme="dark"] .shell-container,
 html[data-theme="light"] .shell-container {
