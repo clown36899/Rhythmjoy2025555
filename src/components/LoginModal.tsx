@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { isKioskModeEnabled, requestKioskMobileGuide } from '../lib/kioskMode';
 import '../styles/domains/overlays.css';
@@ -57,7 +57,18 @@ export default function LoginModal({ isOpen, onClose, message }: LoginModalProps
         };
     }, [isAdmin, isOpen]);
 
-    if (!isOpen || isKioskModeEnabled({ isAdmin }) || user || isAuthProcessing) return null;
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const messageId = useId();
+    const visible = isOpen && !isKioskModeEnabled({ isAdmin }) && !user && !isAuthProcessing;
+
+    useLayoutEffect(() => {
+        const dialog = dialogRef.current;
+        if (!visible || !dialog) return;
+        dialog.showModal();
+        return () => dialog.close();
+    }, [visible]);
+
+    if (!visible) return null;
 
     const handleProviderLogin = async (
         event: MouseEvent<HTMLButtonElement>,
@@ -83,15 +94,29 @@ export default function LoginModal({ isOpen, onClose, message }: LoginModalProps
     };
 
     return (
-        <div className="LoginModal" onClick={onClose} role="dialog" aria-modal="true">
+        <dialog
+            ref={dialogRef}
+            className="LoginModal"
+            aria-label="로그인"
+            aria-describedby={messageId}
+            onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+            onCancel={event => {
+                event.preventDefault();
+                onClose();
+            }}
+            onKeyDown={event => {
+                // Let the native cancel event close this layer once, above any other modal.
+                if (event.key === 'Escape') event.stopPropagation();
+            }}
+        >
             <div className="LM-container" onClick={e => e.stopPropagation()}>
                 <div className="LM-header">
-                    <button type="button" className="LM-closeBtn" onClick={onClose}>
+                    <button type="button" className="LM-closeBtn" aria-label="로그인 창 닫기" onClick={onClose}>
                         <i className="ri-close-line"></i>
                     </button>
                 </div>
 
-                <div className="LM-message">
+                <div id={messageId} className="LM-message">
                     {message || '댄스빌보드 로그인.\n간편하게 로그인하고 이용해보세요.'}
                 </div>
 
@@ -135,9 +160,10 @@ export default function LoginModal({ isOpen, onClose, message }: LoginModalProps
                 </div>
 
                 <div className="LM-footer">
-                    로그인 시 <span className="LM-link" onClick={() => window.open('/guide', '_blank')}>이용약관</span> 및 <span className="LM-link" onClick={() => window.open('/privacy', '_blank')}>개인정보처리방침</span>에 동의하는 것으로 간주합니다.
+                    로그인 시 <a className="LM-link" href="/guide" target="_blank" rel="noopener noreferrer">이용약관</a> 및{' '}
+                    <a className="LM-link" href="/privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>에 동의하는 것으로 간주합니다.
                 </div>
             </div>
-        </div>
+        </dialog>
     );
 }
