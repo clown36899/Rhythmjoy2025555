@@ -5,8 +5,10 @@ import type { PracticeRoom } from "./components/PracticeRoomList";
 export function usePracticeRooms(activeCategory: string | null, refreshTrigger: number) {
   const [rooms, setRooms] = useState<PracticeRoom[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    setLoadFailed(false);
     if (!activeCategory) {
       setRooms([]);
       setLoading(false);
@@ -38,7 +40,7 @@ export function usePracticeRooms(activeCategory: string | null, refreshTrigger: 
         })) as PracticeRoom[]);
       } catch (error) {
         console.error("Failed to load practice rooms:", error);
-        if (!cancelled) setRooms([]);
+        if (!cancelled) setLoadFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -48,5 +50,5 @@ export function usePracticeRooms(activeCategory: string | null, refreshTrigger: 
     return () => { cancelled = true; };
   }, [activeCategory, refreshTrigger]);
 
-  return { rooms, loading };
+  return { rooms, loading, loadFailed };
 }

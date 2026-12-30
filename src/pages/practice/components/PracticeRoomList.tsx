@@ -26,6 +26,7 @@ interface PracticeRoomListProps {
   loading: boolean;
   hasActiveFilter?: boolean;
   onClearFilters?: () => void;
+  onRetry?: () => void;
   onVenueClick: (venueId: string, directUrl?: string) => void;
 }
 
@@ -35,6 +36,7 @@ export default function PracticeRoomList({
   loading,
   hasActiveFilter,
   onClearFilters,
+  onRetry,
   onVenueClick,
 }: PracticeRoomListProps) {
   const { user, signInWithKakao } = useAuth();
@@ -109,6 +111,16 @@ export default function PracticeRoomList({
       <div className="prl-loading-container" aria-live="polite">
         <span className="prl-spinner" />
         <p>등록된 연습실을 불러오는 중입니다</p>
+      </div>
+    );
+  }
+
+  if (onRetry) {
+    return (
+      <div className="prl-empty-state" role="alert">
+        <i className="ri-cloud-off-line" aria-hidden="true" />
+        <strong>장소 목록을 불러오지 못했습니다</strong>
+        <button type="button" onClick={onRetry}>다시 시도</button>
       </div>
     );
   }

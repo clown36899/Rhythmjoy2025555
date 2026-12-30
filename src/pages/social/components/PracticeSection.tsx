@@ -44,7 +44,7 @@ export default function PracticeSection({
     const [activeCategory, setActiveCategory] = useState<string>("등록단체");
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-    const { rooms, loading } = usePracticeRooms(activeCategory === "등록단체" ? null : activeCategory, refreshTrigger);
+    const { rooms, loading, loadFailed } = usePracticeRooms(activeCategory === "등록단체" ? null : activeCategory, refreshTrigger);
     const { user, isAdmin } = useAuth();
     const isDevAdmin = localStorage.getItem('isDevAdmin') === 'true';
     const isEffectiveAdmin = isAdmin || isDevAdmin;
@@ -190,6 +190,7 @@ export default function PracticeSection({
                         adminType={isEffectiveAdmin ? "super" : null}
                         rooms={rooms}
                         loading={loading}
+                        onRetry={loadFailed ? handleVenueCreatedOrUpdated : undefined}
                         onVenueClick={handleVenueClick}
                     />
                 </div>

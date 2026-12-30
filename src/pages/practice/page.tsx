@@ -29,11 +29,12 @@ export default function PracticeRoomsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeCategory = searchParams.get("category") || "연습실";
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const { rooms, loading } = usePracticeRooms(activeCategory, refreshTrigger);
+  const { rooms, loading, loadFailed } = usePracticeRooms(activeCategory, refreshTrigger);
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [sortBy, setSortBy] = useState<SortMode>("recommended");
   const [searchQuery, setSearchQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const handledRoomIdRef = useRef<string | null>(null);
   const { open: openVenueRegistrationModal } = useModal("venueRegistration");
   const { user, isAdmin } = useAuth();
@@ -132,7 +133,7 @@ export default function PracticeRoomsPage() {
               <span className="practice-title-kicker">DANCE SPACE</span>
               <h1>연습실 찾기</h1>
             </div>
-            {!loading && <span className="practice-result-count">{visibleRooms.length}곳</span>}
+            {!loading && !loadFailed && <span className="practice-result-count">{visibleRooms.length}곳</span>}
           </div>
 
           <VenueTabBar activeCategory={activeCategory} onCategoryChange={(category) => {
@@ -142,9 +143,10 @@ export default function PracticeRoomsPage() {
             setSearchParams(next);
           }} />
 
-          <label className="practice-search-box">
+          <div className="practice-search-box">
             <i className="ri-search-line" aria-hidden="true" />
             <input
+              ref={searchRef}
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
@@ -152,11 +154,14 @@ export default function PracticeRoomsPage() {
               aria-label="연습실 검색"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery("")} aria-label="검색어 지우기">
+              <button type="button" aria-label="검색어 지우기" onClick={() => {
+                setSearchQuery("");
+                searchRef.current?.focus();
+              }}>
                 <i className="ri-close-circle-fill" aria-hidden="true" />
               </button>
             )}
-          </label>
+          </div>
 
           <div className="practice-control-row">
             <div className="practice-view-toggle" aria-label="보기 방식">
@@ -191,10 +196,10 @@ export default function PracticeRoomsPage() {
 
           <div className="practice-region-filter" aria-label="지역 필터">
             {([
-              ["all", `전체 ${rooms.length}`],
-              ["seoul", `서울 ${seoulCount}`],
-              ["other", `그 외 ${Math.max(0, rooms.length - seoulCount)}`],
-            ] as const).map(([value, label]) => (
+              ["all", "전체", rooms.length],
+              ["seoul", "서울", seoulCount],
+              ["other", "그 외", Math.max(0, rooms.length - seoulCount)],
+            ] as const).map(([value, label, count]) => (
               <button
                 type="button"
                 key={value}
@@ -202,13 +207,13 @@ export default function PracticeRoomsPage() {
                 onClick={() => setRegionFilter(value)}
                 aria-pressed={regionFilter === value}
               >
-                {label}
+                {label}{!loading && !loadFailed && ` ${count}`}
               </button>
             ))}
           </div>
         </header>
 
-        {viewMode === "map" ? (
+        {viewMode === "map" && !loadFailed ? (
           <section className="practice-map-section" aria-label="연습실 지도">
             {loading ? (
               <div className="practice-loading"><span />위치를 불러오는 중입니다</div>
@@ -232,6 +237,7 @@ export default function PracticeRoomsPage() {
             adminType={isEffectiveAdmin ? "super" : null}
             rooms={visibleRooms}
             loading={loading}
+            onRetry={loadFailed ? () => setRefreshTrigger(previous => previous + 1) : undefined}
             hasActiveFilter={Boolean(searchQuery.trim()) || regionFilter !== "all"}
             onClearFilters={() => { setSearchQuery(""); setRegionFilter("all"); }}
             onVenueClick={openVenueLink}
