@@ -532,6 +532,7 @@ export default function OneDayRecruitPage() {
 
   const scopedDirectory = useMemo(() => selectOneDayRecruitLinks(dbLinks, danceScope), [dbLinks, danceScope]);
   const usesLegacySwingFallback = scopedDirectory.usingLegacyFallback;
+  const showingDefaultLinks = (isUsingFallbackLinks || usesLegacySwingFallback) && danceScope === 'swing';
   const displayLinks = useMemo(() => normalizeRecruitLinks(scopedDirectory.links), [scopedDirectory]);
 
   const regionGroups = useMemo<RegionGroup[]>(() => {
@@ -560,9 +561,21 @@ export default function OneDayRecruitPage() {
       .sort((a, b) => compareRegionLabel(a.region, b.region) || b.links.length - a.links.length);
   }, [displayLinks]);
 
+  const jumpToRegion = (region: string) => {
+    const section = regionRefs.current[region];
+    if (!section) return;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+  };
+
   useEffect(() => {
     if (mapRef.current || !mapContainerRef.current) return;
     let cancelled = false;
+    const maxAttempts = 40;
+    const retryDelay = 250;
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -570,14 +583,19 @@ export default function OneDayRecruitPage() {
       if (cancelled) return;
       if (!window.kakao?.maps || !mapContainerRef.current) {
         attempts += 1;
-        if (attempts < 40) {
-          timer = setTimeout(initMap, 250);
+        if (attempts < maxAttempts) {
+          timer = setTimeout(initMap, retryDelay);
         } else {
           setMapLoadFailed(true);
         }
         return;
       }
 
+      // The SDK can be present while its map resources never finish loading.
+      timer = setTimeout(() => {
+        cancelled = true;
+        setMapLoadFailed(true);
+      }, (maxAttempts - attempts) * retryDelay);
       window.kakao.maps.load(() => {
         if (cancelled || !mapContainerRef.current || mapRef.current) return;
         const map = new window.kakao.maps.Map(mapContainerRef.current, {
@@ -588,6 +606,7 @@ export default function OneDayRecruitPage() {
         map.setZoomable(false);
         map.relayout();
         mapRef.current = map;
+        if (timer) clearTimeout(timer);
         setMapReady(true);
         setMapLoadFailed(false);
       });
@@ -635,9 +654,7 @@ export default function OneDayRecruitPage() {
       marker.style.setProperty('--pin-offset-y', `${pinOffset.y}px`);
       marker.title = `${group.region} 원데이 모집 링크 ${group.links.length}개`;
       marker.innerHTML = `<strong>${group.region}</strong><small>${group.links.length}</small>`;
-      marker.addEventListener('click', () => {
-        regionRefs.current[group.region]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
+      marker.addEventListener('click', () => jumpToRegion(group.region));
 
       const overlay = new window.kakao.maps.CustomOverlay({
         position,
@@ -886,21 +903,17 @@ export default function OneDayRecruitPage() {
 
         <div className="oneday-recruit-toolbar">
           <strong>일상의 취미생활 {genreLabel}댄스 체험</strong>
-          <span>지역별 원데이 모집 링크</span>
+          <span role="status">
+            {isLoadingLinks
+              ? (showingDefaultLinks ? '기본 목록 · 확인 중' : '모집 링크 확인 중')
+              : (showingDefaultLinks ? '기본 목록 표시 중' : '지역별 모집 링크')}
+          </span>
         </div>
-
-        {isLoadingLinks ? (
-          <div className="oneday-recruit-sync">원데이 링크 확인 중</div>
-        ) : null}
-
-        {(isUsingFallbackLinks || usesLegacySwingFallback) && danceScope === 'swing' ? (
-          <div className="oneday-recruit-sync">DB 연결 전 기본 링크로 표시 중</div>
-        ) : null}
 
         {!isLoadingLinks && displayLinks.length === 0 && <div className="oneday-recruit-sync">등록된 {genreLabel} 모집 링크가 없습니다.</div>}
 
         <section className="oneday-recruit-map-section" aria-label="지역별 원데이 모집 지도">
-          <div className="oneday-recruit-kakao-map-wrap">
+          <div className="oneday-recruit-kakao-map-wrap" hidden={mapLoadFailed}>
             <div ref={mapContainerRef} className="oneday-recruit-kakao-map" />
             {!mapReady && !mapLoadFailed ? (
               <div className="oneday-recruit-map-state">
@@ -908,19 +921,31 @@ export default function OneDayRecruitPage() {
                 <span>지도 준비 중</span>
               </div>
             ) : null}
-            {mapLoadFailed ? (
-              <div className="oneday-recruit-map-state">
-                <i className="ri-map-pin-off-line" aria-hidden="true" />
-                <span>지도를 불러오지 못했습니다</span>
-              </div>
-            ) : null}
           </div>
+
+          {mapLoadFailed && regionGroups.length > 0 && (
+            <nav className="oneday-recruit-region-jumps" aria-label="지역별 모집 바로가기">
+              {regionGroups.map(({ region, links }) => (
+                <button
+                  type="button"
+                  key={region}
+                  aria-label={`${region} 원데이 모집 링크 ${links.length}개로 이동`}
+                  onClick={() => jumpToRegion(region)}
+                >
+                  {region}
+                  <span>{links.length}</span>
+                </button>
+              ))}
+            </nav>
+          )}
 
           <div className="oneday-recruit-region-list">
             {regionGroups.map((group) => (
               <section
                 key={group.region}
                 className="oneday-recruit-region-group"
+                tabIndex={-1}
+                aria-label={group.region}
                 ref={(node) => {
                   regionRefs.current[group.region] = node;
                 }}
