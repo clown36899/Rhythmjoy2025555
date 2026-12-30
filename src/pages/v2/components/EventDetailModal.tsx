@@ -1,6 +1,7 @@
 import { getCalendarSocialDisplayText, getCalendarSocialSourceInfo, isCalendarRegularSocialGuide } from '../../calendar/utils/calendarEventKind';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { detailDialogProps } from '../../../utils/detailDialogProps';
 import { useNavigate } from 'react-router-dom';
 import { cafe24 } from '../../../lib/cafe24Client';
 import { fetchCafe24EventById, isCafe24EventsBackendEnabled, updateCafe24EventById } from '../../../lib/cafe24EventsApi';
@@ -62,9 +63,6 @@ interface Event extends Omit<BaseEvent, 'date' | 'start_date' | 'end_date' | 'ev
 }
 
 import { getGenreColorClass } from '../../../constants/genreColors';
-
-
-// getGenreColor was removed in favor of getGenreColorClass from constants
 
 
 interface EventDetailModalProps {
@@ -1232,9 +1230,7 @@ export default function EventDetailModal({
     <>
       <div
         className={`EventDetailModal EDM-overlay ${isSocialDetail ? 'EDM-socialDetail' : ''} ${isSocialDetail && !thumbnailSrc && !highResSrc && !isSelectionMode ? 'EDM-withoutPoster' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={selectedEvent.title}
+        {...detailDialogProps(selectedEvent.title, onClose)}
         onDragStart={isSocialDetail ? (e) => e.preventDefault() : undefined}
         onClick={(event) => {
           // 포털로 중첩된 검색/목록 모달까지 닫히지 않도록 상세 경계에서 종료한다.
@@ -1253,7 +1249,7 @@ export default function EventDetailModal({
 
           {/* 로그인 유도 오버레이 */}
           {showLoginPrompt && (
-            <div className="EDM-loginOverlay">
+            <div className="EDM-loginOverlay" {...detailDialogProps('로그인 필요', () => setShowLoginPrompt(false))}>
               <h2 className="EDM-loginTitle">로그인 필요</h2>
               <p className="EDM-loginDesc">
                 수정/삭제하려면 로그인이 필요합니다.<br />
@@ -2316,6 +2312,7 @@ export default function EventDetailModal({
           createPortal(
             <div
               className="EDM-fullscreenOverlay"
+              {...detailDialogProps('포스터 확대', () => setShowFullscreenImage(false))}
               onClick={() => setShowFullscreenImage(false)}
             >
               <button

@@ -128,7 +128,12 @@ function SocialDetails({ selection, close, open }: {
                     {status?.tone === 'guide' && <p>정규 요일만 등록되어 있어요. 방문 전 공식 공지를 확인하세요.</p>}
                     {status?.tone === 'closed' && <p>해당 소셜 회차의 휴무입니다. 같은 장소의 다른 일정은 별도로 확인하세요.</p>}
                     <div className="bill-links">
-                        <button type="button" onClick={() => { close(); open(e); }}>상세 보기</button>
+                        <button type="button" onClick={() => {
+                            // Release the native modal and return focus to the day before opening the detail portal.
+                            ref.current?.close();
+                            close();
+                            open(e);
+                        }}>상세 보기</button>
                         {originalUrl && <a draggable={false} target="_blank" rel="noopener noreferrer" href={originalUrl}>원문 ↗</a>}
                         {officialUrl && <a draggable={false} target="_blank" rel="noopener noreferrer" href={officialUrl}>공식 공지 ↗</a>}
                     </div>

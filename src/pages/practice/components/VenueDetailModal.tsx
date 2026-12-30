@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { detailDialogProps } from "../../../utils/detailDialogProps";
 import { cafe24 } from "../../../lib/cafe24Client";
 import { useModalHistory } from "../../../hooks/useModalHistory";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -122,9 +123,10 @@ export default function VenueDetailModal({ venueId, onClose, onSelect, onEdit }:
         }
     };
 
+    const dialogProps = detailDialogProps(venue?.name || "장소 상세", onClose);
     if (loading) {
         return createPortal(
-            <div className="vdm-overlay" onClick={onClose}>
+            <div className="vdm-overlay" {...dialogProps} onClick={onClose}>
                 <div className="vdm-container" onClick={(e) => e.stopPropagation()}>
                     <div className="room-detail-page-loading">
                         <LocalLoading message="로딩 중..." size="lg" />
@@ -137,7 +139,7 @@ export default function VenueDetailModal({ venueId, onClose, onSelect, onEdit }:
 
     if (!venue) {
         return createPortal(
-            <div className="vdm-overlay" onClick={onClose}>
+            <div className="vdm-overlay" {...dialogProps} onClick={onClose}>
                 <div className="vdm-container" onClick={(e) => e.stopPropagation()}>
                     <div className="room-detail-page-loading">
                         <i className="ri-error-warning-line" style={{ fontSize: "3rem", color: "#ef4444" }}></i>
@@ -154,7 +156,7 @@ export default function VenueDetailModal({ venueId, onClose, onSelect, onEdit }:
     const mapUrls = parseMapUrls(venue.map_url);
 
     return createPortal(
-        <div className="vdm-overlay" onClick={onClose}>
+        <div className="vdm-overlay" {...dialogProps} onClick={onClose}>
             <div className="vdm-container" onClick={(e) => e.stopPropagation()}>
 
                 {/* ── 상단 헤더바 ── */}
