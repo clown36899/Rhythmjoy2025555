@@ -37,6 +37,7 @@ export interface CategoryManagerHandle {
 interface CategoryManagerProps {
     onCategoryChange: () => void; // Unused but kept for interface compatibility
     readOnly?: boolean;
+    libraryReader?: boolean;
     selectedId?: string | null;
     onSelect?: (id: string | null) => void;
     resources?: any[]; // 🔥 SIMPLIFIED: Single prop for all resources
@@ -86,6 +87,7 @@ const FloatingTooltip = forwardRef<HTMLDivElement, { text: string | null }>(({ t
 export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryManagerProps>(({
     onCategoryChange: _onCategoryChange,
     readOnly = false,
+    libraryReader = false,
     selectedId,
     onSelect,
     resources: injectedResources = [], // 🔥 Single resources prop
@@ -128,9 +130,19 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
     };
 
     // List Mode Navigation State
+    const readerAction = (label: string) => libraryReader ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': label,
+        onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.currentTarget.click();
+            }
+        },
+    } : {};
+
     const [listNavId, setListNavId] = useState<string | null>(null);
-
-
 
     // Style Injection for List Mode
     const listViewStyles = viewMode === 'list' ? (
@@ -788,7 +800,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                 key={playlist.id}
                 data-id={playlist.id}
                 className={`treeItem playlistItem ${isSelected ? 'selected' : ''}`}
-                draggable={!editingId || editingId !== playlist.id}
+                draggable={!libraryReader && (!editingId || editingId !== playlist.id)}
                 onDragStart={(e) => onDragStart(e, playlist, 'PLAYLIST')}
                 onDragEnd={onDragEnd}
                 // Reorder Logic: Check position
@@ -849,7 +861,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                             <span className="itemIcon">{getIcon()}</span>
                             <span
                                 className="categoryName"
-                                // title={playlist.title} // Native title removed
+                                {...readerAction(playlist.title)}
                                 onMouseEnter={(e) => handleTooltipEnter(e, playlist.title)}
                                 onMouseMove={handleTooltipMove}
                                 onMouseLeave={handleTooltipLeave}
@@ -901,7 +913,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                 key={category.id}
                 data-id={category.id}
                 className={`treeItem treeBranch ${isCollapsed ? 'collapsed' : 'expanded'} ${isSelected ? 'selected' : ''}`}
-                draggable={!editingId || editingId !== category.id}
+                draggable={!libraryReader && (!editingId || editingId !== category.id)}
                 onDragStart={(e) => onDragStart(e, category, 'CATEGORY')}
                 onDragEnd={onDragEnd}
                 style={{
@@ -967,6 +979,8 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                         <>
                             <span
                                 className="collapseToggle"
+                                {...(hasChildren && viewMode === 'grid' ? readerAction(category.name + (isCollapsed ? ' 펼치기' : ' 접기')) : {})}
+                                aria-expanded={libraryReader && hasChildren && viewMode === 'grid' ? !isCollapsed : undefined}
                                 style={{ visibility: hasChildren ? 'visible' : 'hidden', cursor: 'pointer' }}
                                 onClick={(e) => {
                                     e.stopPropagation(); // 토글 클릭 시 선택되지 않게 방지
@@ -992,7 +1006,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                             </span>
                             <span
                                 className="categoryName"
-                                // title={category.name} // Native title removed
+                                {...readerAction(category.name)}
                                 onMouseEnter={(e) => handleTooltipEnter(e, category.name)}
                                 onMouseMove={handleTooltipMove}
                                 onMouseLeave={handleTooltipLeave}
@@ -1209,7 +1223,8 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                     {isLoading ? <div>Loading...</div> : (
                         <>
                             {/* Header: View Mode Toggle */}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px', gap: '5px' }}>
+                            <div className={libraryReader ? 'learning-view-controls' : undefined} style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px', gap: '5px' }}>
+                                {libraryReader && <h1>학습 자료실</h1>}
                                 <button
                                     onClick={() => handleViewModeChange('grid')}
                                     style={{
@@ -1222,8 +1237,10 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                                         fontSize: '0.8rem'
                                     }}
                                     title="Grid View"
+                                    aria-pressed={libraryReader ? viewMode === 'grid' : undefined}
+                                    aria-label={libraryReader ? '격자 보기' : undefined}
                                 >
-                                    ▦
+                                    {libraryReader ? '격자' : '▦'}
                                 </button>
                                 <button
                                     onClick={() => handleViewModeChange('list')}
@@ -1237,8 +1254,10 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                                         fontSize: '0.8rem'
                                     }}
                                     title="List View"
+                                    aria-pressed={libraryReader ? viewMode === 'list' : undefined}
+                                    aria-label={libraryReader ? '목록 보기' : undefined}
                                 >
-                                    ☰
+                                    {libraryReader ? '목록' : '☰'}
                                 </button>
                             </div>
 
@@ -1250,6 +1269,8 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                                     {/* Navigation Header */}
                                     {listNavId && (
                                         <div
+                                            {...readerAction('상위 폴더로 이동')}
+                                            className={libraryReader ? 'learning-parent' : undefined}
                                             onClick={handleListNavBack}
                                             style={{
                                                 padding: '8px 12px',
@@ -1298,7 +1319,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                                 </div>
                             ) : (
                                 /* Grid View: Columnar Layout */
-                                <div style={{ display: 'flex', flexDirection: 'row', gap: '20px', alignItems: 'flex-start', flex: 1, overflowX: 'auto' }}>
+                                <div className={libraryReader ? 'learning-columns' : undefined} style={{ display: 'flex', flexDirection: 'row', gap: '20px', alignItems: 'flex-start', flex: 1, overflowX: 'auto' }}>
                                     {Array.from({ length: Math.max(4, 1 + Math.max(0, ...[...tree, ...playlists.filter(p => !p.category_id && !p.is_unclassified)].map(i => i.grid_column ?? 0))) }).map((_, colIdx) => {
                                         const colItems = [
                                             ...tree.filter(t => (t.grid_column ?? 0) === colIdx),
@@ -1348,7 +1369,7 @@ export const CategoryManager = memo(forwardRef<CategoryManagerHandle, CategoryMa
                     }}
                 >
                     <div className="unclassified-title" style={{ color: '#10b981', fontWeight: 'bold', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span>📥</span> 미분류 보관함
+                        {libraryReader ? <i className="ri-inbox-archive-line" aria-hidden="true" /> : <span>📥</span>} 미분류 보관함
                     </div>
                     <div className="unclassified-list" style={{ display: 'flex', flexDirection: 'column', gap: '0px' }}>
                         {/* 미분류 폴더 - 🔥 FIX: Use renderTreeItem for proper folder rendering with children */}

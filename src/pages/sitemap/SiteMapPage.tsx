@@ -1,43 +1,70 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import SimpleHeader from '../../components/SimpleHeader';
+import { Link } from 'react-router-dom';
 import { SITE_MENU_SECTIONS } from '../../config/menuConfig';
+import { useAuth } from '../../contexts/AuthContext';
+import { isTempoToolItemHidden, useTempoToolVisibilitySettings } from '../../hooks/useTempoToolVisibilitySettings';
 import './SiteMapPage.css';
 
 export default function SiteMapPage() {
-    const navigate = useNavigate();
+    const { user, isAdmin, isAuthCheckComplete } = useAuth();
+    const { settings, isLoading } = useTempoToolVisibilitySettings();
 
     return (
-        <div style={{ paddingBottom: '80px' }}>
-            <SimpleHeader title="사이트 맵" />
+        <nav className="sitemap-container" aria-labelledby="sitemap-title">
+            <h1 id="sitemap-title">사이트맵</h1>
+            {SITE_MENU_SECTIONS.map(section => {
+                // The service paths in SITE_MENU_SECTIONS use the same slugs as the route gates.
+                const items = section.items.filter(item => isAdmin || item.type === 'personal' || item.type === 'home'
+                    || (!isLoading && !isTempoToolItemHidden(settings, item.path.slice(1))));
+                const shortcuts = user ? items.flatMap(item => item.children || []) : [];
 
-            <div className="sitemap-container">
-                <div className="sitemap-header">
-                    <h2 className="sitemap-title">전체 메뉴 보기</h2>
-                    <p className="sitemap-subtitle">원하는 메뉴를 쉽고 빠르게 찾아보세요</p>
-                </div>
-
-                {SITE_MENU_SECTIONS.map((section, idx) => (
-                    <div key={idx} className="sitemap-section">
-                        <h3 className="sitemap-section-title">{section.title}</h3>
+                return (
+                    <section className="sitemap-section" key={section.title}>
+                        <h2>{section.title}</h2>
                         <div className="sitemap-grid">
-                            {section.items.map((item, itemIdx) => (
-                                <div
-                                    key={itemIdx}
-                                    className={`sitemap-card ${item.type}`}
-                                    onClick={() => navigate(item.path)}
-                                >
-                                    <div className="sitemap-icon-box">
-                                        <i className={item.icon}></i>
-                                    </div>
-                                    <div className="sitemap-card-title">{item.title}</div>
-                                    <div className="sitemap-card-desc">{item.desc}</div>
-                                </div>
-                            ))}
+                            {items.map(item => {
+                                const requiresLogin = item.path === '/my-activities' && !user;
+                                const content = (
+                                    <>
+                                        <span className="sitemap-icon-box" aria-hidden="true">
+                                            <i className={item.icon} />
+                                        </span>
+                                        <span className="sitemap-label">
+                                            <strong>{item.title}</strong>
+                                            <span>{requiresLogin ? '로그인 후 확인' : item.desc}</span>
+                                        </span>
+                                    </>
+                                );
+                                return requiresLogin ? (
+                                    <button
+                                        key={item.path}
+                                        type="button"
+                                        className="sitemap-card"
+                                        disabled={!isAuthCheckComplete}
+                                        onClick={() => window.dispatchEvent(new CustomEvent('openLoginModal', {
+                                            detail: { message: '내 활동은 로그인 후 확인할 수 있습니다.' },
+                                        }))}
+                                    >
+                                        {content}
+                                    </button>
+                                ) : (
+                                    <Link key={item.path} className="sitemap-card" to={item.path} draggable={false}>
+                                        {content}
+                                    </Link>
+                                );
+                            })}
                         </div>
-                    </div>
-                ))}
-            </div>
-        </div>
+                        {shortcuts.length > 0 && (
+                            <div className="sitemap-shortcuts">
+                                {shortcuts.map(child => (
+                                    <Link key={child.path} to={child.path} draggable={false}>
+                                        <i className={child.icon} aria-hidden="true" />{child.title}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                );
+            })}
+        </nav>
     );
 }

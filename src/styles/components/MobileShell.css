@@ -1612,6 +1612,8 @@
 
 /* ===== Logo Header Semantic Classes (Replacement for inline styles) ===== */
 .header-logo-container {
+  /* The brand adapts to the space left after the menu and header tools. */
+  container: shell-brand / inline-size;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1619,6 +1621,18 @@
   min-width: 0;
   overflow: hidden;
   cursor: pointer;
+}
+
+@container shell-brand (max-width: 171px) {
+  .header-logo-tag { display: none; }
+}
+
+@container shell-brand (max-width: 151px) {
+  .header-logo { display: none; }
+}
+
+@container shell-brand (max-width: 111px) {
+  .header-logo-domain { display: none; }
 }
 
 .header-logo-text-wrapper {
@@ -2190,7 +2204,9 @@ html.v2-home-mode #root {
   .v2-home-shell .shell-main-content {
     padding-top: calc(54px + var(--app-safe-top, env(safe-area-inset-top, 0px))) !important;
   }
+}
 
+@media (max-width: 559px) {
   .v2-home-shell .header-content-inner {
     gap: 6px;
     padding: 0 10px;

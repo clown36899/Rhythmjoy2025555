@@ -533,7 +533,7 @@ const LearningPage = () => {
     };
 
     return (
-        <div className="container">
+        <div className={adminMode ? "container learning-library" : "container learning-library learning-reader"}>
             {/* Admin Floating Toolbar */}
             {isAdmin && (
                 <div className="archive-floating-admin-toolbar">
@@ -644,6 +644,7 @@ const LearningPage = () => {
                         ref={categoryManagerRef}
                         onCategoryChange={fetchData}
                         readOnly={!adminMode}
+                        libraryReader={!adminMode}
                         selectedId={selectedCategoryId}
                         onSelect={setSelectedCategoryId}
                         resources={[...flatCategories, ...items]} // 🔥 Pass ALL items for full tree
