@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -324,6 +324,8 @@ export const HomeV2MenuPanel: React.FC = () => {
         count: benefitEventUnreadCount,
         markAllSeen: markBenefitEventsSeen,
     } = useBenefitEventsUnreadState(menuEvents, normalizeVisibleDanceScope(new URLSearchParams(location.search).get('dance')));
+    const menuToggleRef = useRef<HTMLButtonElement>(null);
+    const expandedMenuId = useId();
     const [isExpanded, setIsExpanded] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const [pressedMenuKey, setPressedMenuKey] = useState<string | null>(null);
@@ -1408,6 +1410,14 @@ export const HomeV2MenuPanel: React.FC = () => {
         <section
             className={`home-v2-menu-panel ${isExpanded ? "is-expanded" : ""} ${isMediaPlayerEngaged ? "is-media-player-engaged" : ""} ${!isMenuLayoutReady ? "is-loading-layout" : ""} is-compact`}
             aria-label={t("mainMenu")}
+            onKeyDown={(event) => {
+                if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+                if (!isExpanded || isEditMode || isModalGestureBlocked()) return;
+                event.stopPropagation();
+                event.preventDefault();
+                closeMenu();
+                menuToggleRef.current?.focus({ preventScroll: true });
+            }}
             translate="no"
             onPointerDownCapture={handlePanelPointerDown}
             onPointerMoveCapture={handlePanelPointerMove}
@@ -1487,7 +1497,9 @@ export const HomeV2MenuPanel: React.FC = () => {
                 {isMenuLayoutReady && (
                     <button
                         type="button"
+                        ref={menuToggleRef}
                         className="home-v2-menu-toggle"
+                        aria-controls={isExpanded ? expandedMenuId : undefined}
                         onClick={(event) => {
                             event.stopPropagation();
                             if (isExpanded && isEditMode) {
@@ -1540,7 +1552,7 @@ export const HomeV2MenuPanel: React.FC = () => {
             </div>
 
             {isExpanded && (
-                <div className="home-v2-menu-expanded">
+                <div id={expandedMenuId} className="home-v2-menu-expanded">
                     <div className="home-v2-menu-grid">
                         {expandedMenuCells.map((cell) => {
                             if (cell.type === "slot") {

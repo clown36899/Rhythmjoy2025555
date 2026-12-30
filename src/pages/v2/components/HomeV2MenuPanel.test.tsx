@@ -89,6 +89,47 @@ describe('HomeV2MenuPanel configured quick items', () => {
         mocks.freeBoardUnreadCount = 0;
     });
 
+    it('closes the focused menu with Escape and restores focus without catching keys outside', async () => {
+        const keyboard = userEvent.setup();
+        render(<MemoryRouter><button>뒤쪽</button><HomeV2MenuPanel /></MemoryRouter>);
+        const toggle = await screen.findByRole('button', { name: 'MENU' });
+        toggle.focus();
+        await keyboard.keyboard('{Enter}');
+        const region = document.getElementById(toggle.getAttribute('aria-controls')!);
+        expect(region).toHaveClass('home-v2-menu-expanded');
+        screen.getByRole('button', { name: '뒤쪽' }).focus();
+        await keyboard.keyboard('{Escape}');
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        region!.querySelector<HTMLButtonElement>('button')!.focus();
+        await keyboard.keyboard('{Escape}');
+        expect(toggle).toHaveFocus();
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(region).not.toBeInTheDocument();
+    });
+
+    it('leaves Escape for the top modal or active menu editor', async () => {
+        mocks.auth.user = { id: 'editor' };
+        const keyboard = userEvent.setup();
+        const tree = () => <MemoryRouter><HomeV2MenuPanel /></MemoryRouter>;
+        const { rerender } = render(tree());
+        const toggle = await screen.findByRole('button', { name: 'MENU' });
+        await keyboard.click(toggle);
+        mocks.modalContext.modalStack = ['login'];
+        try {
+            rerender(tree());
+            toggle.focus();
+            await keyboard.keyboard('{Escape}');
+            expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        } finally {
+            mocks.modalContext.modalStack = [];
+        }
+        rerender(tree());
+        await keyboard.click(screen.getByRole('button', { name: '메뉴 편집' }));
+        await keyboard.keyboard('{Escape}');
+        expect(screen.getByRole('button', { name: '메뉴 편집 완료' })).toBeVisible();
+        expect(mocks.menuVisibility.saveSettings).not.toHaveBeenCalled();
+    });
+
     it('shows a readable private post in the board badge and clears it when the read count changes', async () => {
         mocks.auth = { user: { id: 'admin-reader' }, isAdmin: true };
         mocks.defaultLayout.pinnedMenuIds = ['home', 'board'];
