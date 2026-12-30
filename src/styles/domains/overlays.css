@@ -27,6 +27,8 @@
 }
 
 .SideDrawer.is-open {
+    /* Visibility must be immediate for the first keyboard focus. */
+    transition-property: opacity;
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
@@ -340,7 +342,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s;
+    transition: transform 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .SideDrawer .SD-closeBtn:hover {
@@ -373,6 +375,26 @@
     height: 1px;
     background-color: var(--border-glass-subtle);
     margin: 8px 24px;
+}
+
+.SideDrawer button:is(.SD-menuItem, .SD-submenuItem, .SD-loginPrompt) {
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    appearance: none;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+.SideDrawer button.SD-submenuItem {
+    width: 100%;
+    border: 0;
+    background: transparent;
+}
+
+.SideDrawer .SD-container :is(button, a, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: -3px;
 }
 
 .SideDrawer .SD-menuItem {

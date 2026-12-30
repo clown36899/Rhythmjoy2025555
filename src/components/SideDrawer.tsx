@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useModal } from '../hooks/useModal';
 import { useAuth } from '../contexts/AuthContext';
 import { cafe24 } from '../lib/cafe24Client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
     getPushPreferences,
@@ -92,10 +92,29 @@ const splitDanceGenres = (value?: string | null) => (
 export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick }: SideDrawerProps) {
     const navigate = useNavigate();
     const location = useLocation();
-    const { user, billboardUserName, signOut, userProfile, isAdmin, refreshUserProfile } = useAuth();
-    const { openModal, closeModal } = useModalContext();
+    const { user, billboardUserName, signOut, userProfile, isAdmin, refreshUserProfile, isAuthCheckComplete } = useAuth();
+    const { openModal, closeModal, modalStack } = useModalContext();
     const { theme, toggleTheme } = useTheme();
     const [isOpen, setIsOpen] = useState(false);
+    const closeButton = useRef<HTMLButtonElement>(null);
+
+    useLayoutEffect(() => {
+        if (!isOpen) return;
+        const opener = document.activeElement;
+        const drawer = closeButton.current?.closest('.SD-container');
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === opener || document.activeElement === document.body) {
+                closeButton.current?.focus({ preventScroll: true });
+            }
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            const focusInside = drawer?.contains(document.activeElement) || document.activeElement === document.body;
+            if (opener instanceof HTMLElement && opener.isConnected && focusInside) {
+                opener.focus({ preventScroll: true });
+            }
+        };
+    }, [isOpen]);
     const [isBoardExpanded, setIsBoardExpanded] = useState(true);
     const [isActivitiesExpanded, setIsActivitiesExpanded] = useState(true);
     const [isAdminExpanded, setIsAdminExpanded] = useState(true);
@@ -171,6 +190,28 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
     }, []);
 
     const onClose = () => setIsOpen(false);
+
+    const handleDrawerKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!isOpen || event.defaultPrevented || event.nativeEvent.isComposing || modalStack.length) return;
+        const panel = event.currentTarget;
+        if (!panel.contains(event.target as Node)) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const buttons = Array.from(panel.querySelectorAll<HTMLElement>(
+            'button:enabled, a[href], input:enabled, select:enabled, textarea:enabled, [tabindex="0"]'
+        )).filter(node => node.tabIndex >= 0 && node.getClientRects().length && getComputedStyle(node).visibility === 'visible');
+        const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+        const next = event.shiftKey ? buttons.at(-1) : buttons[0];
+        if (document.activeElement === edge && next) {
+            event.preventDefault();
+            next.focus();
+        }
+    };
 
     const [showDevTools, setShowDevTools] = useState(() => {
         return localStorage.getItem('showDevTools') === 'true';
@@ -367,6 +408,13 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
     };
 
     const handleNavigation = (path: string) => {
+        if (!user && path.split('?')[0] === '/my-activities') {
+            onClose();
+            window.dispatchEvent(new CustomEvent('openLoginModal', {
+                detail: { message: '내 활동은 로그인 후 확인할 수 있습니다.' },
+            }));
+            return;
+        }
         navigate(path);
         onClose();
     };
@@ -426,8 +474,8 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
     };
 
     return createPortal(
-        <div className={`SideDrawer SD-overlay ${isOpen ? 'is-open' : ''}`} onClick={onClose}>
-            <div className={`SD-container ${isOpen ? 'is-open' : ''}`} onClick={(e) => e.stopPropagation()}>
+        <div className={`SideDrawer SD-overlay ${isOpen ? 'is-open' : ''}`} inert={!isOpen} onClick={onClose}>
+            <div role="dialog" aria-label="전체 메뉴" aria-modal="true" onKeyDown={handleDrawerKey} className={`SD-container ${isOpen ? 'is-open' : ''}`} onClick={(e) => e.stopPropagation()}>
                 <div className="SD-header">
                     {user ? (
                         <div className={`SD-userProfile is-theme-${profileTheme}`}>
@@ -532,22 +580,22 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                             </div>
                         </div>
                     ) : (
-                        <div className="SD-loginPrompt"
+                        <button type="button" className="SD-loginPrompt"
                             onClick={() => { onLoginClick(); onClose(); }}
                             data-analytics-id="login_prompt"
                             data-analytics-type="action"
                             data-analytics-title="로그인이 필요합니다"
                             data-analytics-section="side_drawer"
                         >
-                            <div className="SD-loginAvatarWrap">
-                                <div className="SD-avatar is-placeholder">
+                            <span className="SD-loginAvatarWrap">
+                                <span className="SD-avatar is-placeholder">
                                     <i className="ri-user-add-line"></i>
-                                </div>
+                                </span>
                                 <span className="SD-loginSocialCue" aria-hidden="true">
                                     <i className="ri-links-line"></i>
                                 </span>
-                            </div>
-                            <div className="SD-loginCopy">
+                            </span>
+                            <span className="SD-loginCopy">
                                 <span className="SD-loginEyebrow">MY PROFILE</span>
                                 <span className="manual-label-wrapper">
                                     <span className="translated-part">Please Login</span>
@@ -555,13 +603,13 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                     <span className="fixed-part en" translate="no">Please Login</span>
                                 </span>
                                 <span className="SD-loginHint">프로필 · SNS 연결</span>
-                            </div>
+                            </span>
                             <span className="SD-loginAction" aria-hidden="true">
                                 <i className="ri-arrow-right-up-line"></i>
                             </span>
-                        </div>
+                        </button>
                     )}
-                    <button className="SD-closeBtn" onClick={onClose} aria-label="전체 메뉴 닫기">
+                    <button type="button" ref={closeButton} className="SD-closeBtn" onClick={onClose} aria-label="전체 메뉴 닫기">
                         <i className="ri-close-line"></i>
                     </button>
                 </div>
@@ -598,7 +646,7 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                     </div>
                                 </div>
 
-                                <div
+                                <button type="button"
                                     className="SD-menuItem SD-themeEntry"
                                     onClick={handleThemeToggle}
                                     data-analytics-id="side_drawer_theme_toggle"
@@ -607,13 +655,13 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                     data-analytics-section="side_drawer"
                                 >
                                     <i className={theme === 'dark' ? 'ri-sun-line' : 'ri-moon-line'}></i>
-                                    <div className="SD-menuLabelWithStatus">
+                                    <span className="SD-menuLabelWithStatus">
                                         <span>화면 모드</span>
                                         <span className="SD-statusDot">
                                             {theme === 'dark' ? 'DARK' : 'LIGHT'}
                                         </span>
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
 
                                 <div
                                     className={`SD-menuItem SD-apiGuideEntry${pageAction ? '' : ' is-solo'}`}
@@ -999,22 +1047,22 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                  if (item.path === '/board' && item.type === 'board') {
                                      return (
                                          <div key={`${sectionIdx}-${itemIdx}`}>
-                                             <div className={menuItemClass(item.path, 'SD-isExpandable')} onClick={() => setIsBoardExpanded(!isBoardExpanded)}>
+                                             <button type="button" className={menuItemClass(item.path, 'SD-isExpandable')} aria-expanded={isBoardExpanded} onClick={() => setIsBoardExpanded(!isBoardExpanded)}>
                                                  <i className={item.icon}></i>
-                                                 <div className="SD-menuCopy">
+                                                 <span className="SD-menuCopy">
                                                      <span className="manual-label-wrapper">
                                                          <span className="translated-part">{MENU_LABELS_EN[item.title] || item.title}</span>
                                                          <span className="fixed-part ko" translate="no">{item.title}</span>
                                                          <span className="fixed-part en" translate="no">{MENU_LABELS_EN[item.title] || item.title}</span>
                                                      </span>
                                                      <small>{item.desc}</small>
-                                                 </div>
+                                                 </span>
                                                  <i className={`ri-arrow-${isBoardExpanded ? 'down' : 'right'}-s-line SD-expandIcon`}></i>
-                                             </div>
+                                             </button>
                                              {isBoardExpanded && (
                                                  <div className="SD-submenu">
                                                      {boardCategories.map((category) => (
-                                                         <div key={category.code} 
+                                                         <button type="button" key={category.code}
                                                             className={`SD-submenuItem ${isPathActive(`/board?category=${category.code}`) ? 'is-active' : ''}`}
                                                             onClick={() => handleNavigation(`/board?category=${category.code}`)}
                                                             data-analytics-id={`nav_board_${category.code}`}
@@ -1028,9 +1076,9 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                                                  <span className="fixed-part ko" translate="no">{category.name}</span>
                                                                  <span className="fixed-part en" translate="no">{getCategoryEn(category.code, category.name)}</span>
                                                              </span>
-                                                         </div>
+                                                         </button>
                                                      ))}
-                                                     <div className={`SD-submenuItem ${isPathActive('/board?category=history') ? 'is-active' : ''}`}
+                                                     <button type="button" className={`SD-submenuItem ${isPathActive('/board?category=history') ? 'is-active' : ''}`}
                                                         onClick={() => {
                                                             if (isLegacyIOS()) {
                                                                 alert('알림: 구형 기기에서는 라이브러리 기능이 작동하지 않습니다.');
@@ -1049,8 +1097,8 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                                              <span className="fixed-part ko" translate="no">라이브러리</span>
                                                              <span className="fixed-part en" translate="no">Library</span>
                                                          </span>
-                                                     </div>
-                                                     <div className={`SD-submenuItem ${isPathActive('/board?category=dev-log') ? 'is-active' : ''}`}
+                                                     </button>
+                                                     <button type="button" className={`SD-submenuItem ${isPathActive('/board?category=dev-log') ? 'is-active' : ''}`}
                                                         onClick={() => handleNavigation('/board?category=dev-log')}
                                                         data-analytics-id="nav_board_devlog"
                                                         data-analytics-type="nav_item"
@@ -1063,7 +1111,7 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                                              <span className="fixed-part ko" translate="no">개발일지</span>
                                                              <span className="fixed-part en" translate="no">Dev Log</span>
                                                          </span>
-                                                     </div>
+                                                     </button>
                                                  </div>
                                              )}
                                          </div>
@@ -1080,23 +1128,24 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
 
                                      return (
                                          <div key={`${sectionIdx}-${itemIdx}`}>
-                                             <div className={menuItemClass(item.path, 'SD-isExpandable')} onClick={toggleExpanded}>
+                                             <button type="button" className={menuItemClass(item.path, 'SD-isExpandable')} aria-expanded={isExpanded} onClick={toggleExpanded}>
                                                  <i className={item.icon}></i>
-                                                 <div className="SD-menuCopy">
+                                                 <span className="SD-menuCopy">
                                                      <span className="manual-label-wrapper">
                                                          <span className="translated-part">{MENU_LABELS_EN[item.title] || item.title}</span>
                                                          <span className="fixed-part ko" translate="no">{item.title}</span>
                                                          <span className="fixed-part en" translate="no">{MENU_LABELS_EN[item.title] || item.title}</span>
                                                      </span>
                                                      <small>{item.desc}</small>
-                                                 </div>
+                                                 </span>
                                                  <i className={`ri-arrow-${isExpanded ? 'down' : 'right'}-s-line SD-expandIcon`}></i>
-                                             </div>
+                                             </button>
                                              {isExpanded && (
                                                  <div className="SD-submenu">
                                                      {item.children.map((child) => (
-                                                         <div
+                                                         <button type="button"
                                                              key={child.path}
+                                                             disabled={item.path === '/my-activities' && !isAuthCheckComplete}
                                                              className={`SD-submenuItem ${isPathActive(child.path) ? 'is-active' : ''}`}
                                                              onClick={() => handleNavigation(child.path)}
                                                              data-analytics-id={`nav_${child.path.replace(/[^a-zA-Z0-9]+/g, '_')}`}
@@ -1110,7 +1159,7 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                                                  <span className="fixed-part ko" translate="no">{child.title}</span>
                                                                  <span className="fixed-part en" translate="no">{MENU_LABELS_EN[child.title] || child.title}</span>
                                                              </span>
-                                                         </div>
+                                                         </button>
                                                      ))}
                                                  </div>
                                              )}
@@ -1120,7 +1169,7 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
  
                                  // 일반 메뉴 항목
                                  return (
-                                     <div key={`${sectionIdx}-${itemIdx}`} 
+                                     <button type="button" key={`${sectionIdx}-${itemIdx}`}
                                         className={menuItemClass(item.path)}
                                         onClick={() => handleNavigation(item.path)}
                                         data-analytics-id={`nav_${item.path.replace(/\//g, '_')}`}
@@ -1129,15 +1178,15 @@ export default function SideDrawer({ onLoginClick, pageAction, onPageActionClick
                                         data-analytics-section="side_drawer_dynamic"
                                      >
                                          <i className={item.icon}></i>
-                                         <div className="SD-menuCopy">
+                                         <span className="SD-menuCopy">
                                              <span className="manual-label-wrapper">
                                                  <span className="translated-part">{MENU_LABELS_EN[item.title] || item.title}</span>
                                                  <span className="fixed-part ko" translate="no">{item.title}</span>
                                                  <span className="fixed-part en" translate="no">{MENU_LABELS_EN[item.title] || item.title}</span>
                                              </span>
                                              <small>{item.desc}</small>
-                                         </div>
-                                     </div>
+                                         </span>
+                                     </button>
                                  );
                              })}
                          </div>
