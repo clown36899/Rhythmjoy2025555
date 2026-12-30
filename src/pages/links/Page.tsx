@@ -269,6 +269,7 @@ export default function LinksPage() {
     const { user, isAdmin } = useAuth();
     const [links, setLinks] = useState<SiteLink[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<SiteLink | null>(null);
     const [initialDraft, setInitialDraft] = useState<LinkRegistrationDraft | null>(null);
@@ -284,6 +285,7 @@ export default function LinksPage() {
 
     const fetchLinks = async () => {
         setLoading(true);
+        setLoadFailed(false);
         try {
             const query = cafe24.from('site_links').select('*').order('created_at', { ascending: false });
 
@@ -291,6 +293,7 @@ export default function LinksPage() {
             if (error) throw error;
             setLinks(data || []);
         } catch (error) {
+            setLoadFailed(true);
             console.error('Error fetching links:', error);
         } finally {
             setLoading(false);
@@ -584,12 +587,13 @@ export default function LinksPage() {
         <div className="links-page-glass-container" onDragStartCapture={preventLinksPageDrag}>
             <header className="links-hero-header">
                 <div className="links-hero-content">
-                    <p className="subtitle-glass">댄스씬의 사이트와 인물 계정을 모아봅니다.</p>
+                    <h1>사이트 모음</h1>
                 </div>
                 <div className="links-header-actions">
                     {canUseManageMode && (
                         <button
                             type="button"
+                            aria-pressed={isManageMode}
                             className={`links-manage-toggle ${isManageMode ? 'active' : ''}`}
                             onClick={() => {
                                 if (isManageMode) leaveManageMode();
@@ -608,17 +612,26 @@ export default function LinksPage() {
             </header>
 
             <div className="links-glass-filter-wrapper">
-                <div className="links-local-search-wrap">
+                <div
+                    className="links-local-search-wrap"
+                    onBlur={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setIsSearchFocused(false);
+                    }}
+                >
                     <label className="links-local-search" aria-label="사이트 검색">
                         <i className="ri-search-line"></i>
                         <input
                             type="search"
                             value={searchQuery}
-                            onChange={(event) => setSearchQuery(event.target.value)}
+                            onChange={(event) => {
+                                setSearchQuery(event.target.value);
+                                setIsSearchFocused(true);
+                            }}
                             onFocus={() => setIsSearchFocused(true)}
-                            onBlur={() => window.setTimeout(() => setIsSearchFocused(false), 120)}
+                            onClick={() => setIsSearchFocused(true)}
                             onKeyDown={handleSearchKeyDown}
                             placeholder="사이트·계정 검색"
+                            aria-label="사이트·계정 검색"
                             role="combobox"
                             aria-expanded={showSearchSuggestions}
                             aria-controls="links-search-suggestions"
@@ -627,9 +640,11 @@ export default function LinksPage() {
                         {searchQuery && (
                             <button
                                 type="button"
-                                onClick={() => {
+                                onClick={event => {
+                                    event.preventDefault();
                                     setSearchQuery('');
                                     setFilterCategory('전체');
+                                    setIsSearchFocused(false);
                                 }}
                                 aria-label="검색어 지우기"
                             >
@@ -647,10 +662,8 @@ export default function LinksPage() {
                                     role="option"
                                     aria-selected={index === activeSearchSuggestionIndex}
                                     onMouseEnter={() => setActiveSearchSuggestionIndex(index)}
-                                    onMouseDown={(event) => {
-                                        event.preventDefault();
-                                        selectSearchSuggestion(suggestion);
-                                    }}
+                                    onMouseDown={event => event.preventDefault()}
+                                    onClick={() => selectSearchSuggestion(suggestion)}
                                 >
                                     <i className={suggestion.icon}></i>
                                     <span>
@@ -664,6 +677,7 @@ export default function LinksPage() {
                 </div>
                 <div className="links-category-filter">
                     <button
+                        aria-pressed={filterCategory === '전체'}
                         className={`glass-pill ${filterCategory === '전체' ? 'active' : ''}`}
                         onClick={() => setFilterCategory('전체')}
                     >
@@ -675,6 +689,7 @@ export default function LinksPage() {
                         return (
                             <button
                                 key={cat}
+                                aria-pressed={filterCategory === cat}
                                 className={`glass-pill ${filterCategory === cat ? 'active' : ''}`}
                                 onClick={() => setFilterCategory(cat)}
                             >
@@ -716,6 +731,19 @@ export default function LinksPage() {
                     <div className="spinner-glow"></div>
                     <p>데이터를 불러오는 중입니다...</p>
                 </div>
+            ) : loadFailed ? (
+                <div className="links-glass-empty" role="alert">
+                    <p>사이트 목록을 불러오지 못했습니다.</p>
+                    <button type="button" className="glass-btn primary" onClick={fetchLinks}>다시 시도</button>
+                </div>
+            ) : normalizedSearchQuery && cardItems.length === 0 ? (
+                <div className="links-glass-empty" role="status">
+                    <p>검색 결과가 없습니다.</p>
+                    <button type="button" className="glass-btn secondary" onClick={() => {
+                        setSearchQuery('');
+                        setFilterCategory('전체');
+                    }}>전체 보기</button>
+                </div>
             ) : cardItems.length === 0 ? (
                 <div className="links-glass-empty">
                     <div className="empty-icon-glow"><i className="ri-folder-open-line"></i></div>
@@ -745,17 +773,20 @@ export default function LinksPage() {
                             <div
                                 key={item.key}
                                 className={`glass-card link-item ${isBridgeCard ? 'account-card' : ''} ${isGroup ? 'grouped-account-card' : ''} ${isPending ? 'pending' : ''} ${isManageMode ? 'is-manage-mode' : ''}`}
-                                onClick={() => {
-                                    if (showAdminManageTools) {
-                                        toggleMergeSelection(item.links);
-                                        return;
-                                    }
-                                    if (isManageMode) return;
-                                    if (isGroup) setBridgeLinks(item.links);
-                                    else window.open(targetUrl, '_blank', 'noopener noreferrer');
-                                }}
+                                onClick={showAdminManageTools ? () => toggleMergeSelection(item.links) : undefined}
                             >
-
+                                {!isManageMode && (
+                                    <button
+                                        type="button"
+                                        className="link-open-target"
+                                        aria-label={isGroup ? title + ' 계정 목록 열기' : title + ' 새 탭에서 열기'}
+                                        aria-haspopup={isGroup ? 'dialog' : undefined}
+                                        onClick={() => {
+                                            if (isGroup) setBridgeLinks(item.links);
+                                            else window.open(targetUrl, '_blank', 'noopener noreferrer');
+                                        }}
+                                    />
+                                )}
                                 {showAdminManageTools && (
                                     <label className={`merge-select-control ${isSelected ? 'active' : ''}`} onClick={(e) => e.stopPropagation()}>
                                         <input
@@ -777,23 +808,23 @@ export default function LinksPage() {
                                     {isGroup ? (
                                         <AccountAvatarStack links={item.links} variant="card" />
                                     ) : (
-                                        <div className="link-neon-icon">
-                                            {imageUrl ? (
+                                        <div className="link-neon-icon" key={imageUrl}>
+                                            {imageUrl && (
                                                 <img
                                                     src={imageUrl}
-                                                    alt={title}
+                                                    alt=""
+                                                    onError={event => { event.currentTarget.hidden = true; }}
                                                     loading="lazy"
                                                     referrerPolicy="no-referrer"
                                                     draggable={false}
                                                     className={isAccountCard ? 'account-avatar-image' : undefined}
                                                 />
-                                            ) : (
-                                                <div className={`icon-placeholder ${isAccountCard ? 'account-placeholder' : ''}`}>
-                                                    {isAccountCard
-                                                        ? <i className={getPlatformIcon(link.account_platform)}></i>
-                                                        : title.charAt(0).toUpperCase()}
-                                                </div>
                                             )}
+                                            <div className={`icon-placeholder ${isAccountCard ? 'account-placeholder' : ''}`}>
+                                                {isAccountCard
+                                                    ? <i className={getPlatformIcon(link.account_platform)}></i>
+                                                    : title.charAt(0).toUpperCase()}
+                                            </div>
                                             {isAccountCard && (
                                                 <span className={`link-platform-float ${link.account_platform || 'other'}`}>
                                                     <i className={getPlatformIcon(link.account_platform)}></i>
@@ -940,7 +971,7 @@ function PersonMergeModal({
             <div className="links-modal-panel glass-panel person-merge-panel" onClick={e => e.stopPropagation()}>
                 <div className="links-modal-header">
                     <h2 className="links-modal-title">사이트·인물 합치기</h2>
-                    <button className="links-modal-close" onClick={onClose}><i className="ri-close-line"></i></button>
+                    <button className="links-modal-close" aria-label="닫기" onClick={onClose}><i className="ri-close-line"></i></button>
                 </div>
 
                 <div className="links-modal-body">
@@ -997,7 +1028,7 @@ function PersonBridgeModal({
             <div className="links-modal-panel glass-panel person-bridge-panel" onClick={e => e.stopPropagation()}>
                 <div className="links-modal-header">
                     <h2 className="links-modal-title">{title}</h2>
-                    <button className="links-modal-close" onClick={onClose}><i className="ri-close-line"></i></button>
+                    <button className="links-modal-close" aria-label="닫기" onClick={onClose}><i className="ri-close-line"></i></button>
                 </div>
                 <div className="links-modal-body">
                     <div className="bridge-profile-head account-cluster-preview">
@@ -1071,15 +1102,15 @@ function AccountAvatarStack({ links, variant }: { links: SiteLink[]; variant: 'c
         <div className={`account-avatar-stack ${variant}`} aria-label={getBridgeItemCountLabel(links)}>
             {visibleLinks.map((link, index) => (
                 <span
-                    key={getLinkKey(link)}
+                    key={getLinkKey(link) + ':' + (link.image_url || '')}
                     className="account-stack-avatar"
                     style={{ zIndex: visibleLinks.length - index } as React.CSSProperties}
                 >
                     {link.image_url ? (
-                        <img src={link.image_url} alt={getLinkDisplayTitle(link)} loading="lazy" referrerPolicy="no-referrer" draggable={false} />
-                    ) : (
-                        <i className={getPlatformIcon(link.account_platform)}></i>
-                    )}
+                        <img src={link.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false}
+                            onError={event => { event.currentTarget.hidden = true; }} />
+                    ) : null}
+                    <i className={getPlatformIcon(link.account_platform)}></i>
                     <span className={`account-mini-platform ${link.account_platform || 'other'}`}>
                         <i className={getPlatformIcon(link.account_platform)}></i>
                     </span>
