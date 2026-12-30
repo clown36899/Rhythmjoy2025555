@@ -246,11 +246,13 @@ function MenuVisibilityGate({ itemId, children }: { itemId: string; children: Re
     isLoading: isMenuVisibilityLoading,
   } = useTempoToolVisibilitySettings();
 
-  if (isAdmin) return <>{children}</>;
-  if (!isAuthCheckComplete || isMenuVisibilityLoading) return null;
-  if (isTempoToolItemHidden(menuVisibilitySettings, itemId)) return <Navigate to="/" replace />;
+  if (!isAdmin) {
+    if (!isAuthCheckComplete || isMenuVisibilityLoading) return null;
+    if (isTempoToolItemHidden(menuVisibilitySettings, itemId)) return <Navigate to="/" replace />;
+  }
 
-  return <>{children}</>;
+  // After the visibility check, only the page should suspend, keeping the open menu usable.
+  return <Suspense fallback={<LocalLoading message="로딩 중..." />}>{children}</Suspense>;
 }
 
 const router = createBrowserRouter([
