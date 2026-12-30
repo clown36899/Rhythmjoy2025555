@@ -1,282 +1,175 @@
-/* shopcard.css - Shopping link card */
-
 .shopcard-banner {
-  position: relative;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
-  min-height: 134px;
+  grid-template-rows: 1fr auto;
+  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border-secondary) 86%, transparent);
-  border-radius: 10px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--bg-surface-1) 92%, #1d4ed8 8%), var(--bg-surface-1));
-  color: var(--text-primary);
-  cursor: pointer;
-  outline: none;
-  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  background: var(--bill-panel);
+  border: 1px solid var(--bill-rule);
 }
 
-.shopcard-banner:hover,
-.shopcard-banner:focus-visible {
-  border-color: color-mix(in srgb, var(--color-blue-500) 48%, var(--border-secondary));
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--bg-surface-1) 84%, #1d4ed8 16%), var(--bg-surface-1));
-  transform: translateY(-1px);
+.shopcard-open {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .shopcard-image-section {
   position: relative;
   display: grid;
-  min-width: 0;
   place-items: center;
+  height: clamp(145px, 28dvh, 300px);
   overflow: hidden;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  color: var(--bill-accent);
+  background: var(--bill-current);
+  font-size: 40px;
 }
 
-.shopcard-banner-image {
-  width: 100%;
+.shopcard-image-section img {
+  position: absolute;
+  inset: 0;
   height: 100%;
-  padding: 10px;
+  width: 100%;
   object-fit: contain;
-  transition: transform 0.24s ease;
+  background: white;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
-.shopcard-banner:hover .shopcard-banner-image,
-.shopcard-banner:focus-visible .shopcard-banner-image {
-  transform: scale(1.035);
-}
-
-.shopcard-banner-placeholder {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.shopcard-banner-placeholder i {
-  color: rgba(255, 255, 255, 0.28);
-  font-size: 44px;
+.shopcard-image-section .shopcard-item-photo { object-fit: cover; }
+.shopcard-image-section:has(.shopcard-item-photo:not([hidden])) .shopcard-banner-image {
+  inset: auto auto 10px 10px;
+  width: 22%;
+  height: auto;
+  aspect-ratio: 1;
+  z-index: 1;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #14192145;
 }
 
 .shopcard-content-section {
-  display: flex;
-  min-width: 0;
-  align-items: stretch;
-  padding: 14px;
-}
-
-.shopcard-banner-content {
   display: grid;
-  width: 100%;
-  min-width: 0;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.shopcard-title-row {
-  display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: 5px;
+  padding: clamp(12px, 1.3vw, 18px);
   min-width: 0;
 }
 
 .shopcard-banner-title {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: 17px;
-  font-weight: 900;
-  line-height: 1.18;
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--bill-fg);
+  font-size: clamp(17px, 1.5vw, 22px);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .shopcard-host {
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  color: var(--bill-accent);
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
 }
 
 .shopcard-banner-desc {
+  margin-top: 4px;
   display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.45;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--bill-sub);
+  line-height: 1.52;
+  overflow-wrap: anywhere;
 }
 
 .shopcard-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
+  padding: 8px 12px;
+  gap: 6px;
+  border-top: 1px solid var(--bill-rule);
 }
 
-.shopcard-product-count {
+.shopcard-favorite-btn, .shopcard-visit-link {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
-  gap: 5px;
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 900;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: 10px;
+  color: var(--bill-fg);
+  background: var(--bill-bg);
+  border: 0;
+  cursor: pointer;
+  font-size: 19px;
 }
+
+.shopcard-favorite-btn[aria-pressed=true] { color: var(--bill-guide); }
+.shopcard-product-count { color: var(--bill-sub); font-size: 13px; font-weight: 600; }
 
 .shopcard-visit-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 11px;
-  border: 1px solid color-mix(in srgb, var(--color-blue-500) 42%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-blue-500) 18%, transparent);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 900;
+  gap: 6px;
+  margin-left: auto;
+  padding-inline: 14px;
+  background: var(--bill-current);
+  color: var(--bill-accent);
   text-decoration: none;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  font-size: 14px;
+  font-weight: 800;
+  -webkit-user-drag: none;
 }
 
-.shopcard-visit-link:hover {
-  border-color: color-mix(in srgb, var(--color-blue-500) 68%, transparent);
-  background: color-mix(in srgb, var(--color-blue-500) 28%, transparent);
-}
-
-.shopcard-favorite-btn {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.54);
-  color: #ffffff;
-  cursor: pointer;
-  font-size: 15px;
-  transition: transform 0.16s ease, background 0.16s ease;
-}
-
-.shopcard-favorite-btn:hover {
-  background: rgba(0, 0, 0, 0.76);
-  transform: scale(1.06);
-}
-
-.shopcard-favorite-btn .ri-star-fill {
-  color: #facc15;
-}
-
-@media (min-width: 1040px) {
-  .shop-grid .shopcard-banner:first-child {
-    grid-template-columns: minmax(240px, 42%) minmax(0, 1fr);
-    min-height: 316px;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-content-section {
-    padding: 22px;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-banner-content {
-    gap: 12px;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-banner-title {
-    display: -webkit-box;
-    font-size: 25px;
-    line-height: 1.14;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-host {
-    font-size: 12px;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-banner-desc {
-    font-size: 14px;
-    line-height: 1.55;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-
-  .shop-grid .shopcard-banner:first-child .shopcard-footer {
-    justify-content: flex-start;
+@media (hover:hover) {
+  .shopcard-banner:hover { border-color: var(--bill-accent); }
+  .shopcard-favorite-btn:hover, .shopcard-visit-link:hover {
+    background: var(--bill-accent);
+    color: var(--bill-on);
   }
 }
 
-@media (max-width: 640px) {
+/* Three current stores fit above the dock. Titles may wrap and expand the row. */
+@media (max-width: 739px) and (orientation: portrait) {
   .shopcard-banner {
-    grid-template-columns: 96px minmax(0, 1fr);
-    min-height: 102px;
-    border-radius: 9px;
+    --shop-image-width: clamp(92px, 32vw, 185px);
+    position: relative;
+    min-height: clamp(132px, calc((100dvh - var(--app-shell-header-offset, 54px) - var(--bill-dock, 74px) - 104px) / 3), 194px);
+    border-radius: 13px;
   }
+  .shopcard-open { display: block; padding-left: var(--shop-image-width); }
+  .shopcard-image-section { position: absolute; inset: 0 auto 0 0; width: var(--shop-image-width); height: 100%; }
+  .shopcard-image-section:has(.shopcard-item-photo:not([hidden])) .shopcard-banner-image {
+    inset: auto auto 6px 6px;
+    width: 32%;
+  }
+  .shopcard-content-section { padding: 9px 11px; gap: 3px; }
+  .shopcard-banner-title { font-size: 17px; }
+  .shopcard-banner-desc { margin-top: 2px; -webkit-line-clamp: 3; font-size: 14px; line-height: 1.42; }
+  .shopcard-footer { margin-left: var(--shop-image-width); padding: 5px 8px; }
+  .shopcard-visit-link { padding-inline: 10px; }
+}
 
-  .shopcard-banner-image {
-    padding: 8px;
-  }
-
-  .shopcard-content-section {
-    padding: 10px 11px;
-  }
-
-  .shopcard-banner-content {
-    gap: 5px;
-  }
-
-  .shopcard-banner-title {
-    font-size: 15px;
-  }
-
-  .shopcard-host {
-    font-size: 10px;
-  }
-
-  .shopcard-banner-desc {
-    font-size: 11px;
-    line-height: 1.35;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-  }
-
-  .shopcard-product-count {
-    font-size: 10.5px;
-  }
-
-  .shopcard-visit-link {
-    min-height: 28px;
-    padding: 0 9px;
-    font-size: 11px;
-  }
-
-  .shopcard-favorite-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 14px;
-  }
+@media (max-width: 739px) and (max-height: 760px) {
+  .shopcard-banner-desc { -webkit-line-clamp: 2; }
+  .shopcard-content-section { padding-block: 6px; }
+  .shopcard-visit-link, .shopcard-favorite-btn { min-width: 36px; min-height: 36px; }
+}
+@media (max-width: 739px) and (max-height: 670px) {
+  .shopcard-banner-desc { -webkit-line-clamp: 1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .shopcard-image-section { height: clamp(44px, calc(100dvh - 302px), 160px); }
+  .shopcard-content-section { padding: 4px 10px; }
+  .shopcard-banner-desc { display: none; }
+  .shopcard-footer { padding: 4px; }
+  .shopcard-visit-link { padding-inline: 6px; }
+  .shopcard-product-count i { display: none; }
 }

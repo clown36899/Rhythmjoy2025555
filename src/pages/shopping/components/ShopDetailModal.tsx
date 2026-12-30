@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Shop } from '../page';
 import { useModalHistory } from '../../../hooks/useModalHistory';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -22,10 +22,19 @@ export default function ShopDetailModal({ shop, isOpen, onClose, onUpdate, isFav
     // Enable mobile back gesture to close modal
     useModalHistory(isOpen, onClose);
 
+    const closeButton = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (!isOpen) return;
+        const trigger = document.activeElement;
+        closeButton.current?.focus({ preventScroll: true });
+        return () => {
+            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+        };
+    }, [isOpen]);
+
     if (!isOpen) return null;
 
-    const featuredItems = shop.featured_items || [];
-    const hasProducts = featuredItems.length > 0 && featuredItems.some(item => item.item_name);
+    const featuredItems = (shop.featured_items || []).filter(item => item.item_name);
 
     const handleEdit = () => {
         setShowEditModal(true);
@@ -40,35 +49,50 @@ export default function ShopDetailModal({ shop, isOpen, onClose, onUpdate, isFav
     return createPortal(
         <>
             <div className="shop-modal-overlay" onClick={onClose}>
-                <div className="shop-modal-content" onClick={(e) => e.stopPropagation()}>
-                    {/* Edit Button */}
-                    {/* Edit Button - Show if owner OR admin */}
-                    {((shop.user_id && user && user.id === shop.user_id) || isAdmin) && (
-                        <button onClick={handleEdit} className="shop-modal-edit" title="수정하기">
-                            <i className="ri-pencil-line"></i>
+                <div className="shop-modal-content" role="dialog" aria-modal="true" aria-label={shop.name}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={event => {
+                        if (showEditModal) return;
+                        if (event.key === 'Escape') {
+                            event.stopPropagation();
+                            onClose();
+                        }
+                        if (event.key !== 'Tab') return;
+                        const targets = event.currentTarget.querySelectorAll<HTMLElement>('button, a[href]');
+                        const first = targets[0];
+                        const last = targets[targets.length - 1];
+                        if (event.target === (event.shiftKey ? first : last)) {
+                            event.preventDefault();
+                            (event.shiftKey ? last : first).focus();
+                        }
+                    }}>
+                    <div className="shop-modal-actions">
+                        {((shop.user_id && user && user.id === shop.user_id) || isAdmin) && (
+                            <button onClick={handleEdit} className="shop-modal-edit" title="수정하기">
+                                <i className="ri-pencil-line" aria-hidden="true" /> 수정
+                            </button>
+                        )}
+                        {onToggleFavorite && (
+                            <button
+                                onClick={(e) => onToggleFavorite(shop.id, e)}
+                                className="shop-modal-favorite"
+                                aria-pressed={isFavorite}
+                                aria-label={`${shop.name} 찜`}
+                                title={isFavorite ? "즐겨찾기 해제" : "즐겨찾기 추가"}
+                            >
+                                <i className={isFavorite ? "ri-star-fill" : "ri-star-line"} aria-hidden="true" /> 찜
+                            </button>
+                        )}
+                        <button ref={closeButton} type="button" onClick={onClose} className="shop-modal-close" aria-label="닫기">
+                            <i className="ri-close-line" aria-hidden="true" />
                         </button>
-                    )}
-
-                    {/* Favorite Button */}
-                    {onToggleFavorite && (
-                        <button
-                            onClick={(e) => onToggleFavorite(shop.id, e)}
-                            className="shop-modal-favorite"
-                            title={isFavorite ? "즐겨찾기 해제" : "즐겨찾기 추가"}
-                        >
-                            <i className={isFavorite ? "ri-star-fill" : "ri-star-line"}></i>
-                        </button>
-                    )}
-
-                    {/* Close Button */}
-                    <button onClick={onClose} className="shop-modal-close">
-                        <i className="ri-close-line"></i>
-                    </button>
+                    </div>
 
                     {/* Shop Header */}
                     <div className="shop-modal-header">
                         {shop.logo_url && (
-                            <img src={shop.logo_url} alt={`${shop.name} 로고`} className="shop-modal-logo" />
+                            <img src={shop.logo_url} alt="" className="shop-modal-logo" draggable={false}
+                                onError={event => { event.currentTarget.hidden = true; }} />
                         )}
                         <div className="shop-modal-header-text">
                             <h2 className="shop-modal-title">{shop.name}</h2>
@@ -80,7 +104,7 @@ export default function ShopDetailModal({ shop, isOpen, onClose, onUpdate, isFav
 
                     {/* Website Link */}
                     <a
-                        href={shop.website_url}
+                        href={shop.website_url} draggable={false}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="shop-modal-website-btn"
@@ -90,16 +114,14 @@ export default function ShopDetailModal({ shop, isOpen, onClose, onUpdate, isFav
                     </a>
 
                     {/* Featured Products Section */}
-                    {hasProducts && (
+                    {featuredItems.length > 0 && (
                         <div className="shop-modal-product-section">
                             <div className={`shop-modal-products-grid ${featuredItems.length === 1 ? 'single' : 'multi'}`}>
                                 {featuredItems.map((item, index) => {
-                                    if (!item.item_name) return null;
-
                                     return (
                                         <a
                                             key={item.id || index}
-                                            href={item.item_link}
+                                            href={item.item_link || shop.website_url} draggable={false}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="shop-modal-product-card"
@@ -107,13 +129,15 @@ export default function ShopDetailModal({ shop, isOpen, onClose, onUpdate, isFav
                                             {item.item_image_url && (
                                                 <img
                                                     src={item.item_image_url}
-                                                    alt={item.item_name}
+                                                    alt=""
+                                                    draggable={false}
+                                                    onError={event => { event.currentTarget.hidden = true; }}
                                                     className="shop-modal-product-image"
                                                 />
                                             )}
                                             <div className="shop-modal-product-info">
                                                 <h4 className="shop-modal-product-name">{item.item_name}</h4>
-                                                {item.item_price && (
+                                                {item.item_price != null && (
                                                     <p className="shop-modal-product-price">
                                                         {item.item_price.toLocaleString()}원
                                                     </p>

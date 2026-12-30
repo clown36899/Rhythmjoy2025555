@@ -422,7 +422,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                         <>
                             <div className="shop-edit-modal-header">
                                 <h2 className="shop-edit-modal-title">쇼핑몰 수정</h2>
-                                <button onClick={handleClose} className="shop-edit-modal-close">
+                                <button onClick={handleClose} aria-label="닫기" className="shop-edit-modal-close">
                                     <i className="ri-close-line"></i>
                                 </button>
                             </div>
@@ -432,7 +432,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                         <>
                             <div className="shop-edit-modal-header">
                                 <h2 className="shop-edit-modal-title">쇼핑몰 수정</h2>
-                                <button onClick={handleClose} className="shop-edit-modal-close" disabled={loading}>
+                                <button onClick={handleClose} aria-label="닫기" className="shop-edit-modal-close" disabled={loading}>
                                     <i className="ri-close-line"></i>
                                 </button>
                             </div>
@@ -478,7 +478,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                                         </button>
                                         {shopLogoPreview && (
                                             <div style={{ position: 'relative', display: 'inline-block', marginTop: '0.5rem' }}>
-                                                <img src={shopLogoPreview} alt="로고 미리보기" className="shop-edit-logo-preview" />
+                                                <img draggable={false} src={shopLogoPreview} alt="로고 미리보기" className="shop-edit-logo-preview" />
                                                 <button
                                                     type="button"
                                                     onClick={handleDeleteLogo}
@@ -495,7 +495,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
 
                                 {/* Featured Items Section */}
                                 <div className="shop-edit-section">
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '1rem' }}>
                                         <h3 className="shop-edit-section-title" style={{ margin: 0 }}>상품 정보 (선택사항)</h3>
                                         <button
                                             type="button"
@@ -509,7 +509,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                                     </div>
 
                                     {featuredItems.length === 0 && (
-                                        <p style={{ color: '#9ca3af', fontSize: '0.875rem', textAlign: 'center', padding: '1rem' }}>
+                                        <p style={{ color: 'var(--bill-sub)', fontSize: '0.875rem', textAlign: 'center', padding: '1rem' }}>
                                             상품 정보를 추가하려면 "상품 추가" 버튼을 클릭하세요.
                                         </p>
                                     )}
@@ -517,7 +517,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                                     {featuredItems.map((item, index) => (
                                         <div key={item.id} className="shop-edit-item-card">
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                                <h4 style={{ color: 'white', fontSize: '1rem', fontWeight: 600, margin: 0 }}>
+                                                <h4 style={{ color: 'var(--bill-fg)', fontSize: '1rem', fontWeight: 600, margin: 0 }}>
                                                     상품 #{index + 1}
                                                 </h4>
                                                 <button
@@ -568,7 +568,7 @@ export default function ShopEditModal({ isOpen, onClose, onSuccess, shopId }: Sh
                                                 </button>
                                                 {item.imagePreview && (
                                                     <div style={{ position: 'relative', display: 'inline-block', marginTop: '0.5rem', width: '100%' }}>
-                                                        <img src={item.imagePreview} alt="상품 이미지 미리보기" className="shop-edit-item-preview" />
+                                                        <img draggable={false} src={item.imagePreview} alt="상품 이미지 미리보기" className="shop-edit-item-preview" />
                                                         <button
                                                             type="button"
                                                             onClick={() => handleDeleteItemImage(index)}

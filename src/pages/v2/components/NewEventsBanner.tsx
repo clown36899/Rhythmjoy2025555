@@ -418,6 +418,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
     const currentIndex = isControlled
         ? Math.min(Math.max(controlledCurrentIndex ?? 0, 0), Math.max(events.length - 1, 0))
         : internalCurrentIndex;
+    const [keyboardPaused, setKeyboardPaused] = useState(false);
     const [stopped, setStopped] = useState(() => orbit && typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
     const [isPaused, setIsPaused] = useState(false);
     const [showInfoModal, setShowInfoModal] = useState(false);
@@ -608,7 +609,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
 
     // 자동 슬라이드 (8초마다)
     useEffect(() => {
-        if (events.length <= 1 || stopped || isPaused || isManualPaused) return;
+        if (events.length <= 1 || stopped || keyboardPaused || isPaused || isManualPaused) return;
 
         const interval = setInterval(() => {
             markSlideMotion('forward');
@@ -616,7 +617,7 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
         }, 8000);
 
         return () => clearInterval(interval);
-    }, [events, stopped, isPaused, isManualPaused, markSlideMotion, setCurrentIndex]);
+    }, [events, stopped, keyboardPaused, isPaused, isManualPaused, markSlideMotion, setCurrentIndex]);
 
     const goToSlide = useCallback((index: number) => {
         triggerManualPause();
@@ -1257,6 +1258,8 @@ export const NewEventsBanner: React.FC<NewEventsBannerProps> = ({
                     setIsPaused(false);
                     finishMouseDrag();
                 }}
+                onFocus={orbit ? event => setKeyboardPaused(event.target.matches(':focus-visible') && Boolean(event.target.closest('.bill-orbit, .bill-poster-title'))) : undefined}
+                onBlur={orbit ? () => setKeyboardPaused(false) : undefined}
                 onMouseDown={onMouseDown}
                 onMouseMove={onMouseMove}
                 onMouseUp={finishMouseDrag}

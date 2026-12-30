@@ -32,12 +32,14 @@ export default function ShoppingPage() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [randomizedShops, setRandomizedShops] = useState<Shop[]>([]); // 랜덤 정렬된 목록 저장
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const shopRegisterModal = useModal('shopRegister');
   const calendarSearchModal = useModal('calendarSearch');
   const [favoriteShopIds, setFavoriteShopIds] = useState<Set<number>>(new Set());
 
   const fetchShops = async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       // 'shops' 테이블과 'featured_items' 테이블을 join하여 한번에 데이터를 가져옵니다.
       const { data, error } = await cafe24
@@ -67,8 +69,8 @@ export default function ShoppingPage() {
         setRandomizedShops(shuffled);
         sessionStorage.setItem('shopsRandomOrder', JSON.stringify(shuffled.map(s => s.id)));
       }
-    } catch (error) {
-      console.error('쇼핑몰 목록 로딩 실패:', error);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -208,34 +210,38 @@ export default function ShoppingPage() {
   });
 
   return (
-    <div className="shop-page-container" >
+    <div className="shop-page-container">
       <div className="shop-page-toolbar">
         <div className="shop-page-summary">
-          <span className="shop-page-kicker">
+          <span className="shop-page-icon" aria-hidden="true">
             <i className="ri-shopping-bag-3-line" aria-hidden="true"></i>
-            쇼핑
           </span>
-          <strong>스윙 아이템 링크</strong>
-          <em>
+          <strong>스윙 쇼핑</strong>
+          {!loading && !loadFailed && <em>
             {shops.length}곳
             {featuredItemCount > 0 && ` · 상품 ${featuredItemCount}개`}
             {user && favoriteShopIds.size > 0 && ` · 찜 ${favoriteShopIds.size}`}
-          </em>
+          </em>}
         </div>
         <button
           type="button"
           className="shop-page-shuffle-btn"
           onClick={handleShuffleShops}
-          disabled={shops.length < 2}
+          disabled={loading || loadFailed || shops.length < 2}
         >
           <i className="ri-shuffle-line" aria-hidden="true"></i>
-          랜덤
+          순서 섞기
         </button>
       </div>
 
       <div className="shop-list-section">
         {loading ? (
-          <div className="shop-loading-container">쇼핑몰을 불러오는 중...</div>
+          <div className="shop-loading-container" role="status">쇼핑몰을 불러오는 중...</div>
+        ) : loadFailed ? (
+          <div className="shop-empty-container" role="alert">
+            쇼핑몰을 불러오지 못했습니다.
+            <button type="button" className="shop-page-shuffle-btn" onClick={fetchShops}>다시 시도</button>
+          </div>
         ) : shops.length === 0 ? (
           <div className="shop-empty-container">등록된 쇼핑몰이 없습니다.</div>
         ) : (

@@ -322,7 +322,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
                     {/* Header with Close Button */}
                     <div className="shop-register-modal-header">
                         <h2 className="shop-register-modal-title">새 쇼핑몰 등록</h2>
-                        <button onClick={handleClose} className="shop-register-modal-close" disabled={loading}>
+                        <button onClick={handleClose} aria-label="닫기" className="shop-register-modal-close" disabled={loading}>
                             <i className="ri-close-line"></i>
                         </button>
                     </div>
@@ -369,7 +369,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
                                 </button>
                                 {shopLogoPreview && (
                                     <div style={{ position: 'relative', display: 'inline-block', marginTop: '0.5rem' }}>
-                                        <img src={shopLogoPreview} alt="로고 미리보기" className="shop-register-logo-preview" />
+                                        <img draggable={false} src={shopLogoPreview} alt="로고 미리보기" className="shop-register-logo-preview" />
                                         <button
                                             type="button"
                                             onClick={handleDeleteLogo}
@@ -386,7 +386,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
 
                         {/* Featured Items Section */}
                         <div className="shop-register-section">
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '1rem' }}>
                                 <h3 className="shop-register-section-title" style={{ margin: 0 }}>상품 정보 (선택사항)</h3>
                                 <button
                                     type="button"
@@ -400,7 +400,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
                             </div>
 
                             {featuredItems.length === 0 && (
-                                <p style={{ color: '#9ca3af', fontSize: '0.875rem', textAlign: 'center', padding: '1rem' }}>
+                                <p style={{ color: 'var(--bill-sub)', fontSize: '0.875rem', textAlign: 'center', padding: '1rem' }}>
                                     상품 정보를 추가하려면 "상품 추가" 버튼을 클릭하세요.
                                 </p>
                             )}
@@ -408,7 +408,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
                             {featuredItems.map((item, index) => (
                                 <div key={item.id} className="shop-register-item-card">
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                        <h4 style={{ color: 'white', fontSize: '1rem', fontWeight: 600, margin: 0 }}>
+                                        <h4 style={{ color: 'var(--bill-fg)', fontSize: '1rem', fontWeight: 600, margin: 0 }}>
                                             상품 #{index + 1}
                                         </h4>
                                         <button
@@ -459,7 +459,7 @@ export default function ShopRegisterModal({ isOpen, onClose, onSuccess }: ShopRe
                                         </button>
                                         {item.imagePreview && (
                                             <div style={{ position: 'relative', display: 'inline-block', marginTop: '0.5rem', width: '100%' }}>
-                                                <img src={item.imagePreview} alt="상품 이미지 미리보기" className="shop-register-item-preview" />
+                                                <img draggable={false} src={item.imagePreview} alt="상품 이미지 미리보기" className="shop-register-item-preview" />
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDeleteItemImage(index)}

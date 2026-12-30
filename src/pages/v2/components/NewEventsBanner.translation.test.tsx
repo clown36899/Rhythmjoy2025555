@@ -121,6 +121,15 @@ describe('NewEventsBanner translation refresh', () => {
         fireEvent.click(getByLabelText('자동 전환 멈춤'));
         act(() => vi.advanceTimersByTime(16000));
         expect(active()).toHaveTextContent('첫번째 광고');
+        expect(container.querySelectorAll('.bill-orbit [tabindex="0"]')).toHaveLength(1);
+        fireEvent.keyDown(active()!, { key: 'ArrowLeft' });
+        expect(active()).toHaveAccessibleName('세번째 광고 상세 보기');
+        expect(active()).toHaveFocus();
+        fireEvent.keyDown(active()!, { key: 'ArrowRight' });
+        expect(active()).toHaveTextContent('첫번째 광고');
+        expect(active()).toHaveFocus();
+        expect(open).not.toHaveBeenCalled();
+        act(() => (active() as HTMLButtonElement).blur());
         fireEvent.click(getByLabelText('이전 포스터'));
         expect(active()?.querySelector('img')).toHaveAttribute('draggable', 'false');
         fireEvent.error(active()!.querySelector('img')!);

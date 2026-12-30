@@ -34,8 +34,8 @@ export function HomePosterOrbit({ events, active, select, open, image, date, des
 
         const position = () => {
             if (!width || !height) return;
-            const front = Math.min(height * (slots <= 3 ? 0.68 : 0.605), width * 0.43);
-            const rear = front * 0.46;
+            const front = Math.min(height * (slots <= 3 ? 0.68 : 0.62), width * 0.45);
+            const rear = front * 0.47;
             const radius = (width - front * 0.79) / 2 - 5;
             const top = rear / 2 + 4;
             const bottom = height - front / 2 - 4;
@@ -48,15 +48,16 @@ export function HomePosterOrbit({ events, active, select, open, image, date, des
                 const angle = step * 2 * Math.PI / slots;
                 const depth = (1 + Math.cos(angle)) / 2;
                 const side = Math.sin(angle);
-                const x = width / 2 + radius * side * (0.93 + 0.13 * depth);
-                const y = count === 1 ? height / 2 : top + (bottom - top) * depth;
-                const h = count === 1 ? Math.min(height - 6, width * 0.8) : rear + (front - rear) * depth ** 2;
+                // Space the back row above the adjacent cards on shallow mobile stages.
+                const x = width / 2 + radius * side * (0.905 + 0.175 * depth);
+                const y = count === 1 ? height / 2 : top + (bottom - top) * depth ** 1.48;
+                const h = count === 1 ? Math.min(height - 6, width * 0.8) : rear + (front - rear) * depth ** 2.4;
                 const img = card.querySelector('img');
                 const ratio = img?.naturalHeight ? Math.min(1.2, img.naturalWidth / img.naturalHeight) : 0.78;
                 const w = Math.min(h * ratio, 2 * Math.min(x, width - x) - 6);
                 Object.assign(card.style, {
                     opacity, width: w + 'px', height: h + 'px', zIndex: Math.round(depth * 100) + 1,
-                    transform: 'translate3d(' + (x - w / 2) + 'px,' + (y - h / 2) + 'px,0) perspective(650px) rotateY(' + (-side * 24) + 'deg) rotateZ(' + (side * 3) + 'deg)',
+                    transform: 'translate3d(' + (x - w / 2) + 'px,' + (y - h / 2) + 'px,0) perspective(650px) rotateY(' + (-side * 18) + 'deg) rotateZ(' + (side * 3) + 'deg)',
                     filter: 'brightness(' + (0.81 + 0.19 * depth) + ')',
                 });
             });
@@ -87,12 +88,20 @@ export function HomePosterOrbit({ events, active, select, open, image, date, des
     }, [count, active]);
 
     const current = events[active];
+    const navigateCards = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (count < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const next = (active + (event.key === 'ArrowRight' ? 1 : -1) + count) % count;
+        select(next);
+        stage.current?.querySelectorAll('button')[next]?.focus({ preventScroll: true });
+    };
     return <>
-        <div className="bill-orbit" ref={stage} aria-label="홍보 포스터">
+        <div className="bill-orbit" ref={stage} role="group" aria-label="홍보 포스터" onKeyDown={navigateCards}>
             {events.map((event, i) => {
                 const src = image(event, i);
                 return <button type="button" key={event.id} draggable={false}
-                    aria-current={i === active}
+                    aria-current={i === active} tabIndex={i === active ? 0 : -1}
                     aria-label={event.title + (i === active ? ' 상세 보기' : ' 앞으로 가져오기')}
                     onClick={() => i === active ? open(event) : select(i)}>
                     {src ? <img alt={event.title} draggable={false} decoding="async"
