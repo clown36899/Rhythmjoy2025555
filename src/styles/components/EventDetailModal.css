@@ -398,7 +398,7 @@
 
 .EDM-favoriteBtn {
     position: absolute;
-    bottom: -14px;
+    bottom: -7px;
     left: 0px;
     width: 72px;
     height: 72px;
@@ -414,8 +414,19 @@
 }
 
 .EDM-favoriteBtn i {
-    font-size: 40px;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    display: inline-grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(15, 18, 24, 0.88);
+    font-size: 26px;
+    color: #fff;
+}
+
+.EDM-favoriteBtn:focus-visible i {
+    outline: 2px solid white;
+    box-shadow: 0 0 0 4px #141921;
 }
 
 .EDM-favoriteBtn.is-active i {
@@ -629,7 +640,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--color-blue-400);
+    color: var(--bill-accent);
     font: inherit;
     text-align: left;
     cursor: pointer;
@@ -642,7 +653,7 @@
 .EDM-dateLink:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
 .EDM-venueLink {
-    color: var(--color-blue-400);
+    color: var(--bill-accent);
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -947,7 +958,7 @@
     background: rgba(59, 130, 246, 0.15);
     border: 1px solid rgba(59, 130, 246, 0.3);
     border-radius: var(--radius-full);
-    color: var(--color-blue-400);
+    color: var(--bill-accent);
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -960,16 +971,22 @@
 }
 
 .EDM-footerLinkText {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 120px;
 }
 
+.EventDetailModal:not(.EDM-socialDetail) .EDM-footerLink:first-child {
+    background: var(--bill-accent);
+    color: var(--bill-on);
+    font-weight: 700;
+}
+
 .EDM-footerLink:hover {
-    background: var(--color-blue-600);
-    color: var(--text-primary);
+    background: var(--bill-accent);
+    color: var(--bill-on);
     transform: translateY(-2px);
 }
 
@@ -1001,11 +1018,11 @@
 }
 
 .EDM-actionBtn.is-share {
-    color: var(--color-green-400);
+    color: var(--bill-accent);
 }
 
 .EDM-actionBtn.is-share.copied {
-    color: var(--color-blue-400);
+    color: var(--text-primary);
 }
 
 .EDM-actionBtn.is-delete {
@@ -1056,13 +1073,14 @@
 
 .EDM-fullscreenCloseBtn {
     position: absolute;
+    z-index: 1;
     top: var(--spacing-6);
     right: var(--spacing-6);
     width: 50px;
     height: 50px;
     border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--text-primary);
+    background: rgba(15, 18, 24, 0.9);
+    color: #fff;
     border: none;
     display: flex;
     align-items: center;
@@ -1481,8 +1499,7 @@
  .EDM-footer {position:static;width:auto;min-height:0;height:0;padding:0;border:0;background:none;backdrop-filter:none;}
  .EDM-footerLinks {position:absolute;right:40px;bottom:26px;width:calc(var(--edm-info-panel) - 80px);display:flex;flex-wrap:wrap;gap:8px;max-height:98px;overflow:auto;}
  .EDM-footerLink {min-height:42px;padding:10px 14px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border-glass);font-size:13px;justify-content:center;}
- .EDM-footerLink:first-child {width:100%;min-height:49px;background:#8aaff5;color:#14243b;border:0;font-weight:700;}
- .EDM-footerLink:first-child:hover {background:#a1c0fc;}
+ .EDM-footerLink:first-child {width:100%;min-height:49px;border:0;}
  .EDM-actionGroup {position:absolute;top:22px;right:30px;display:flex;gap:5px;z-index:60;}
  .EDM-actionBtn,.EDM-closeBtn {width:34px;height:34px;border-radius:50%;background:transparent;border:0;color:var(--text-secondary);}
  .EDM-actionBtn:hover,.EDM-closeBtn:hover {background:var(--bg-surface-2);}
@@ -1612,8 +1629,32 @@
     box-shadow: none;
     filter: none;
 }
-.EDM-socialDetail .EDM-imageWrapper[role="button"] { cursor: zoom-in; }
-.EDM-socialDetail .EDM-imageZoomHint { position: absolute; right: 4px; bottom: 4px; z-index: 3; display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 5px; background: rgba(0,0,0,.75); color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
+.EDM-imageWrapper[role="button"] { cursor: zoom-in; }
+.EDM-imageArea .EDM-imageZoomHint { position: absolute; right: 4px; bottom: 4px; z-index: 6; display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 5px; background: rgba(0,0,0,.75); color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
+@media (max-width: 767px) {
+    .EventDetailModal:not(.EDM-socialDetail):has(.EDM-imageWrapper[role="button"]) .EDM-container {
+        height: 92svh;
+        max-height: 92svh;
+    }
+    .EventDetailModal:not(.EDM-socialDetail) .EDM-imageArea:has(.EDM-imageWrapper[role="button"]) {
+        min-height: min(200px, 36svh);
+        max-height: min(400px, 36svh);
+    }
+    .EventDetailModal:not(.EDM-socialDetail) .EDM-imageWrapper[role="button"],
+    .EventDetailModal:not(.EDM-socialDetail) .EDM-imageWrapper[role="button"] .EDM-imageContent {
+        max-height: min(400px, 36svh);
+    }
+    .EventDetailModal:not(.EDM-socialDetail) .EDM-imageZoomHint {
+        right: max(8px, calc(50% - 154px));
+        bottom: 8px;
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    .EventDetailModal:not(.EDM-socialDetail) .EDM-imageWrapper[role="button"]:focus-visible {
+        outline: 2px solid var(--bill-accent);
+        outline-offset: -3px;
+    }
+}
 .EDM-socialDetail .EDM-imageWrapper[role="button"]:focus-visible { outline: 2px solid var(--color-blue-400); outline-offset: -3px; }
 .EDM-socialDetail .EDM-imageWrapper:hover { transform: none; filter: none; }
 .EDM-socialDetail .EDM-imageWrapper .EKM-container { position: absolute; inset: 0; width: 100%; height: 100%; }

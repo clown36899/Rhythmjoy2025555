@@ -1200,6 +1200,13 @@ export default function EventDetailModal({
   }
 
   const selectedEvent = draftEvent || event;
+  const fullscreenSrc = [
+    selectedEvent.image_full,
+    selectedEvent.image_medium,
+    selectedEvent.image,
+    highResSrc,
+    thumbnailSrc,
+  ].find(src => src && !failedPosterUrls[src]);
   const calendarDate = getCalendarEventDateKeys(selectedEvent)[0]
     || getCalendarDateKey(selectedEvent.start_date || selectedEvent.date);
   const isSocialDetail = isEventDetailSocialLikeEvent(selectedEvent);
@@ -1309,6 +1316,8 @@ export default function EventDetailModal({
                   Boolean(selectedEvent.address?.trim())
                 );
                 const showImageArea = hasImage || showSocialKakaoMap;
+                const canZoom = !isSelectionMode && Boolean(fullscreenSrc) &&
+                  (hasCustomImage || isDesktopDetail || isSocialDetail);
                 const isDefaultThumbnail = !selectedEvent.image_thumbnail && !highResSrc && !!thumbnailSrc;
 
                 // Transform style (shared)
@@ -1358,12 +1367,12 @@ export default function EventDetailModal({
                         )}
 
                         <div className="EDM-imageWrapper"
-                          role={(isDesktopDetail || isSocialDetail) && !isSelectionMode ? 'button' : undefined}
-                          tabIndex={(isDesktopDetail || isSocialDetail) && !isSelectionMode ? 0 : undefined}
-                          aria-label={(isDesktopDetail || isSocialDetail) && !isSelectionMode ? '포스터 크게 보기' : undefined}
-                          onClick={() => { if ((isDesktopDetail || isSocialDetail) && !isSelectionMode) setShowFullscreenImage(true); }}
+                          role={canZoom ? 'button' : undefined}
+                          tabIndex={canZoom ? 0 : undefined}
+                          aria-label={canZoom ? '포스터 크게 보기' : undefined}
+                          onClick={() => { if (canZoom) setShowFullscreenImage(true); }}
                           onKeyDown={(e) => {
-                            if ((isDesktopDetail || isSocialDetail) && !isSelectionMode && (e.key === 'Enter' || e.key === ' ')) {
+                            if (canZoom && (e.key === 'Enter' || e.key === ' ')) {
                               e.preventDefault(); setShowFullscreenImage(true);
                             }
                           }}>
@@ -1427,14 +1436,12 @@ export default function EventDetailModal({
                               />
                             )}
                           </React.Fragment>
-                          {isSocialDetail && !isSelectionMode && (
-                            <span className="EDM-imageZoomHint" aria-hidden="true">
-                              <i className="ri-zoom-in-line" /> 확대
-                            </span>
-                          )}
                         </div>
-
-                        {/* Gradient Overlay */}
+                        {canZoom && (isSocialDetail || !isDesktopDetail) && (
+                          <span className="EDM-imageZoomHint" aria-hidden="true">
+                            <i className="ri-zoom-in-line" /> 확대
+                          </span>
+                        )}
                         <div className="EDM-imageGradient" />
 
                         {isDefaultThumbnail && (
@@ -1476,6 +1483,7 @@ export default function EventDetailModal({
                               e.stopPropagation();
                               onToggleFavorite(e);
                             }}
+                            aria-pressed={isFavorite}
                             className={`EDM-favoriteBtn ${isFavorite ? 'is-active' : ''}`}
                             title={isFavorite ? "즐겨찾기 해제" : "즐겨찾기 추가"}
                           >
@@ -2301,14 +2309,7 @@ export default function EventDetailModal({
         </div>
       </div>
 
-      {showFullscreenImage &&
-        (selectedEvent.image_full || selectedEvent.image_medium ||
-          selectedEvent.image ||
-          getEventThumbnail(
-            selectedEvent,
-            defaultThumbnailClass,
-            defaultThumbnailEvent,
-          )) && (
+      {showFullscreenImage && fullscreenSrc && (
           createPortal(
             <div
               className="EDM-fullscreenOverlay"
@@ -2323,15 +2324,8 @@ export default function EventDetailModal({
                 <i className="ri-close-line"></i>
               </button>
               <img draggable={false}
-                src={
-                  selectedEvent.image_full || selectedEvent.image_medium ||
-                  selectedEvent.image ||
-                  getEventThumbnail(
-                    selectedEvent,
-                    defaultThumbnailClass,
-                    defaultThumbnailEvent,
-                  )
-                }
+                src={fullscreenSrc}
+                onError={() => setFailedPosterUrls(previous => ({ ...previous, [fullscreenSrc]: true }))}
                 alt={selectedEvent.title}
                 loading="lazy"
                 className="EDM-fullscreenImage"
