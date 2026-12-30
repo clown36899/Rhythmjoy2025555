@@ -23,16 +23,17 @@ html.bpm-tapper-page-active .shell-main-content {
 
 .bpm-tapper-container {
     width: 100%;
-    height: calc(100svh - 172px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100svh - var(--app-shell-header-offset, 54px) - var(--bill-dock, 62px));
     min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: var(--bg-surface-1);
+    background: var(--bill-bg);
     padding-top: 0;
     padding-bottom: 0;
     box-sizing: border-box;
-    overflow: hidden;
+    overflow: auto;
+    user-select: none;
     position: relative;
 }
 
@@ -58,17 +59,18 @@ html.bpm-tapper-page-active .shell-main-content {
 .bpm-tapper-title {
     font-size: clamp(1.16rem, 4.8vw, 1.55rem);
     font-weight: 800;
-    color: var(--text-primary, #111827);
+    color: var(--bill-fg);
     margin: 0 0 4px;
 }
 
-.bpm-tapper-subtitle {
+html[data-theme] .bpm-tapper-container .bpm-tapper-subtitle {
     font-size: clamp(0.8rem, 3.5vw, 0.95rem);
-    color: var(--text-muted, #9ca3af);
+    color: var(--bill-sub) !important;
     margin: 0;
 }
 
 .bpm-display-area {
+    touch-action: manipulation;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -89,7 +91,7 @@ html.bpm-tapper-page-active .shell-main-content {
     border-radius: 28px;
 }
 
-.bpm-circle {
+html .bpm-tapper-container .bpm-circle {
     width: min(64vw, 31svh);
     height: min(64vw, 31svh);
     min-width: 176px;
@@ -97,13 +99,13 @@ html.bpm-tapper-page-active .shell-main-content {
     max-width: 280px;
     max-height: 280px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #ec4899, #f43f5e);
+    background: var(--bill-accent) !important;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     position: relative;
-    box-shadow: 0 20px 40px -10px rgba(244, 63, 94, 0.4);
+    box-shadow: 0 0 0 6px var(--bill-bg), 0 0 0 8px var(--bill-rule) !important;
     transition: transform 0.08s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -117,7 +119,7 @@ html.bpm-tapper-page-active .shell-main-content {
     display: flex;
     flex-direction: column;
     align-items: center;
-    color: white;
+    color: var(--bill-on);
     z-index: 2;
 }
 
@@ -143,7 +145,7 @@ html.bpm-tapper-page-active .shell-main-content {
     right: 0;
     bottom: 0;
     border-radius: 50%;
-    border: 4px solid #f43f5e;
+    border: 4px solid var(--bill-accent);
     opacity: 0;
     pointer-events: none;
 }
@@ -167,25 +169,25 @@ html.bpm-tapper-page-active .shell-main-content {
     align-items: center;
     justify-content: center;
     padding: 9px 18px;
-    background: var(--bg-secondary, #f3f4f6);
+    background: var(--bill-panel);
     border-radius: 16px;
     min-width: 106px;
     min-height: 54px;
-    border: 1px solid var(--border-light, #e5e7eb);
+    border: 1px solid var(--bill-rule);
     box-sizing: border-box;
 }
 
-.stat-label {
+html .bpm-tapper-container .bpm-stat-item .stat-label {
     font-size: 0.75rem;
-    color: var(--text-muted, #9ca3af);
+    color: var(--bill-sub) !important;
     font-weight: 600;
     margin-bottom: 2px;
 }
 
-.stat-value {
+.bpm-stat-item .stat-value {
     font-size: 1rem;
     font-weight: 800;
-    color: var(--text-primary, #111827);
+    color: var(--bill-fg);
     font-variant-numeric: tabular-nums;
 }
 
@@ -205,10 +207,10 @@ html.bpm-tapper-page-active .shell-main-content {
     min-height: 44px;
     min-width: 132px;
     padding: 11px 22px;
-    background: var(--bg-surface, #ffffff);
-    border: 1px solid var(--border-light, #e5e7eb);
+    background: var(--bill-panel);
+    border: 1px solid var(--bill-rule);
     border-radius: 14px;
-    color: var(--text-secondary, #6b7280);
+    color: var(--bill-fg);
     font-size: 0.95rem;
     font-weight: 700;
     cursor: pointer;
@@ -218,7 +220,7 @@ html.bpm-tapper-page-active .shell-main-content {
 }
 
 .bpm-action-btn:active {
-    background: var(--bg-secondary, #f9fafb);
+    background: var(--bill-current);
     transform: scale(0.96);
 }
 
@@ -234,41 +236,13 @@ html.bpm-tapper-page-active .shell-main-content {
     }
 }
 
-[data-theme='dark'] .bpm-tapper-container {
-    background: var(--bg-surface-1);
-}
-
-[data-theme='dark'] .bpm-tapper-title {
-    color: #f9fafb;
-}
-
-[data-theme='dark'] .bpm-stat-item {
-    background: #1f2937;
-    border-color: #374151;
-}
-
-[data-theme='dark'] .stat-value {
-    color: #f9fafb;
-}
-
-[data-theme='dark'] .bpm-action-btn {
-    background: #1f2937;
-    border-color: #374151;
-    color: #9ca3af;
-}
-
-[data-theme='dark'] .bpm-action-btn:active {
-    background: #283344;
-    color: #f9fafb;
-}
-
 @media (max-height: 640px) {
     .bpm-tapper-content {
         gap: 7px;
         padding: 0 18px;
     }
 
-    .bpm-circle {
+    html .bpm-tapper-container .bpm-circle {
         width: min(62vw, 28svh);
         height: min(62vw, 28svh);
         min-width: 136px;
@@ -279,7 +253,7 @@ html.bpm-tapper-page-active .shell-main-content {
         font-size: 1.08rem;
     }
 
-    .bpm-tapper-subtitle {
+    html[data-theme] .bpm-tapper-container .bpm-tapper-subtitle {
         font-size: 0.78rem;
     }
 
@@ -299,11 +273,11 @@ html.bpm-tapper-page-active .shell-main-content {
         padding-top: 2px;
     }
 
-    .bpm-tapper-subtitle {
+    html[data-theme] .bpm-tapper-container .bpm-tapper-subtitle {
         display: none;
     }
 
-    .bpm-circle {
+    html .bpm-tapper-container .bpm-circle {
         width: min(56vw, 25svh);
         height: min(56vw, 25svh);
         min-width: 116px;
@@ -321,4 +295,21 @@ html.bpm-tapper-page-active .shell-main-content {
         padding: 6px 16px;
         border-radius: 10px;
     }
+}
+
+@media (min-width: 500px) and (max-height: 500px) {
+    .bpm-tapper-content {
+        max-width: 620px;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: repeat(3, auto);
+        align-content: center;
+        min-height: 166px;
+    }
+    .bpm-display-area { grid-column: 1; grid-row: 1 / -1; }
+    .bpm-number { font-size: 2.65rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bpm-circle.is-active { transform: none; }
+    .bpm-circle.is-active .bpm-pulse-ring { animation: none; }
 }

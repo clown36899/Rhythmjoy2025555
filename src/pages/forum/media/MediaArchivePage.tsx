@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cafe24 } from '../../../lib/cafe24Client';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useModalContext } from '../../../contexts/ModalContext';
 import { incrementTrackedView } from '../../../hooks/useViewTracking';
 import ImageCropModal from '../../../components/ImageCropModal';
 import { createResizedImages } from '../../../utils/imageResize';
@@ -4279,7 +4280,7 @@ const CollectionArchiveView: React.FC<{
       playlist.category,
       playlist.dance_genre,
       ...(playlist.tags || []).slice(0, 3),
-    ].filter(Boolean) as string[];
+    ].filter((entry, index, all) => entry && entry !== playlist.name && all.indexOf(entry) === index) as string[];
     const openShortcut = () => {
       if (!shortcutUrl) return;
       window.open(shortcutUrl, '_blank', 'noopener,noreferrer');
@@ -4587,10 +4588,12 @@ const CollectionArchiveView: React.FC<{
               <i className="ri-movie-2-line" />
               {branchItems.length}개 카드
             </span>
-            <span>
-              <i className="ri-folder-3-line" />
-              {visiblePlaylists.length}개 하위
-            </span>
+            {visiblePlaylists.length > 0 && (
+              <span>
+                <i className="ri-folder-3-line" />
+                {visiblePlaylists.length}개 하위
+              </span>
+            )}
           </div>
           <div className="media-playlist-detail-actions">
             {canManagePlaylist(activePlaylist) && (
@@ -4691,12 +4694,11 @@ const CollectionArchiveView: React.FC<{
   }
 
   return (
-    <section key="library-root" className={`media-library-view ${stackClassName}`}>
+    <section key="library-root" className={`media-library-view ${isOrganizing ? '' : 'media-library-covers'} ${stackClassName}`}>
       <header className="media-library-header">
         <div>
-          <p className="media-eyebrow">Library</p>
           <h2>재생목록</h2>
-          <span>{visiblePlaylists.length}개 폴더 · {namedLegacyGroups.length}개 컬렉션 · {uncategorizedLegacyGroups.length}개 미분류</span>
+          <span>{visiblePlaylists.length}개 폴더{namedLegacyGroups.length > 0 && ` · ${namedLegacyGroups.length}개 컬렉션`}{uncategorizedLegacyGroups.length > 0 && ` · ${uncategorizedLegacyGroups.length}개 미분류`}</span>
         </div>
         {renderOrganizeButton()}
       </header>
@@ -4922,13 +4924,20 @@ const MediaTrashModal: React.FC<{
 const MediaArchivePage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAdmin, userProfile, signInWithKakao } = useAuth();
+  const { user, isAdmin, userProfile } = useAuth();
+  const { openModal } = useModalContext();
+  const requestLogin = useCallback(() => {
+    openModal('login', { message: '아카이브 관리는 로그인 후 이용할 수 있습니다.' });
+  }, [openModal]);
   const [items, setItems] = useState<SnsMediaItem[]>([]);
   const [suggestionItems, setSuggestionItems] = useState<SnsMediaItem[]>([]);
   const [playlists, setPlaylists] = useState<SnsMediaPlaylist[]>([]);
   const [loading, setLoading] = useState(true);
   const [playlistsLoading, setPlaylistsLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [itemsFailed, setItemsFailed] = useState(false);
+  const [playlistsFailed, setPlaylistsFailed] = useState(false);
+  const latestItemsRequest = useRef(0);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
@@ -5062,6 +5071,8 @@ const MediaArchivePage: React.FC = () => {
   }, []);
 
   const clearArchiveInitialView = useCallback(() => {
+    // Only restore the player origin once. A later trip to the root has no history key.
+    playerReturnViewRef.current = null;
     setArchiveInitialView(null);
   }, []);
 
@@ -5267,8 +5278,10 @@ const MediaArchivePage: React.FC = () => {
   );
 
   const fetchItems = useCallback(async (nextPage = 0, append = false, queryOverride?: string) => {
-    if (append) setLoadingMore(true);
-    else setLoading(true);
+    const requestId = ++latestItemsRequest.current;
+    setItemsFailed(false);
+    setLoadingMore(append);
+    if (!append) setLoading(true);
 
     try {
       const effectiveQuery = queryOverride ?? submittedQuery;
@@ -5283,23 +5296,29 @@ const MediaArchivePage: React.FC = () => {
       if (orFilter) request = request.or(orFilter);
 
       const { data, error } = await request;
+      if (requestId !== latestItemsRequest.current) return;
       if (error) throw error;
       const rows = (data || []) as SnsMediaItem[];
       setItems((prev) => append ? [...prev, ...rows] : rows);
       setPage(nextPage);
       setHasMore(rows.length === PAGE_SIZE);
     } catch (error) {
+      if (requestId !== latestItemsRequest.current) return;
       console.error('[MediaArchive] fetch failed:', error);
+      setItemsFailed(true);
       if (!append) setItems([]);
       setHasMore(false);
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (requestId === latestItemsRequest.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [submittedQuery]);
 
   const fetchPlaylists = useCallback(async () => {
     setPlaylistsLoading(true);
+    setPlaylistsFailed(false);
     try {
       const { data, error } = await cafe24
         .from('sns_media_playlists')
@@ -5310,6 +5329,7 @@ const MediaArchivePage: React.FC = () => {
       setPlaylists((data || []) as SnsMediaPlaylist[]);
     } catch (error) {
       console.error('[MediaArchive] playlist fetch failed:', error);
+      setPlaylistsFailed(true);
       setPlaylists([]);
     } finally {
       setPlaylistsLoading(false);
@@ -5790,7 +5810,9 @@ const MediaArchivePage: React.FC = () => {
 
   useEffect(() => {
     if (restoredDraftRef.current) return;
-    const hasIncomingPayload = Boolean(location.search) || location.hash.startsWith('#clipper?') || location.hash.startsWith('#?');
+    const params = new URLSearchParams(location.search);
+    params.delete('analytics');
+    const hasIncomingPayload = params.size > 0 || location.hash.startsWith('#clipper?') || location.hash.startsWith('#?');
     if (hasIncomingPayload) return;
 
     const draft = readPendingMediaDraft();
@@ -5874,7 +5896,7 @@ const MediaArchivePage: React.FC = () => {
 
   const openTrash = async () => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
     if (showForm) closeMediaForm();
@@ -5968,7 +5990,7 @@ const MediaArchivePage: React.FC = () => {
     coverFile?: File | null,
   ) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return null;
     }
 
@@ -6087,7 +6109,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handleMovePlaylist = useCallback(async (playlist: SnsMediaPlaylist, parentId: string) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return false;
     }
 
@@ -6144,11 +6166,11 @@ const MediaArchivePage: React.FC = () => {
     await fetchPlaylists();
     await fetchSuggestionItems();
     return true;
-  }, [canManagePlaylist, fetchPlaylists, fetchSuggestionItems, isAdmin, playlists, signInWithKakao, user]);
+  }, [canManagePlaylist, fetchPlaylists, fetchSuggestionItems, isAdmin, playlists, requestLogin, user]);
 
   const handleMoveItem = useCallback(async (item: SnsMediaItem, playlistId: string) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return false;
     }
 
@@ -6213,7 +6235,7 @@ const MediaArchivePage: React.FC = () => {
     await fetchItems(0, false);
     await fetchSuggestionItems();
     return true;
-  }, [canMoveItem, fetchItems, fetchPlaylists, fetchSuggestionItems, isAdmin, playlists, signInWithKakao, user]);
+  }, [canMoveItem, fetchItems, fetchPlaylists, fetchSuggestionItems, isAdmin, playlists, requestLogin, user]);
 
   const resolveFormPlaylist = async (sourceForm: MediaArchiveForm) => {
     const newPlaylistName = compactText(sourceForm.newPlaylistName);
@@ -6312,7 +6334,7 @@ const MediaArchivePage: React.FC = () => {
     event.preventDefault();
     if (!user) {
       savePendingMediaDraft(normalizeMediaArchiveForm(form), 'login-required');
-      await signInWithKakao();
+      requestLogin();
       return;
     }
 
@@ -6396,7 +6418,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handleDelete = async (item: SnsMediaItem) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
 
@@ -6441,7 +6463,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handleDeletePlaylist = async (playlist: SnsMediaPlaylist) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
 
@@ -6596,7 +6618,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handleRestoreItem = async (item: SnsMediaItem) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
     if (!canManageItem(item)) {
@@ -6622,7 +6644,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handlePermanentDeleteItem = async (item: SnsMediaItem) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
     if (!canManageItem(item)) {
@@ -6645,7 +6667,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handleRestorePlaylist = async (playlist: SnsMediaPlaylist) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
     if (!canManagePlaylist(playlist)) {
@@ -6697,7 +6719,7 @@ const MediaArchivePage: React.FC = () => {
 
   const handlePermanentDeletePlaylist = async (playlist: SnsMediaPlaylist) => {
     if (!user) {
-      await signInWithKakao();
+      requestLogin();
       return;
     }
     if (!canManagePlaylist(playlist)) {
@@ -6874,12 +6896,10 @@ const MediaArchivePage: React.FC = () => {
           <i className="ri-arrow-left-line" />
         </button>
         <div>
-          <p className="media-eyebrow">SNS Archive</p>
           <h1>SNS 영상 아카이브</h1>
-          <p>유튜브, 인스타그램 Reels와 게시물을 모아 검색합니다.</p>
         </div>
         <div className="media-header-actions">
-          <button className="media-add-button media-add-button--secondary" type="button" onClick={() => void openTrash()}>
+          <button className="media-add-button media-add-button--secondary" type="button" aria-label="휴지통" onClick={() => void openTrash()}>
             <i className="ri-delete-bin-6-line" />
             <span>휴지통</span>
           </button>
@@ -7165,7 +7185,7 @@ const MediaArchivePage: React.FC = () => {
               <i className="ri-close-line" />
             </button>
           </header>
-          <section className="media-compose-preview" aria-label="등록 미리보기">
+          <section className={`media-compose-preview${parsed ? '' : ' is-empty'}`} aria-label="등록 미리보기">
             <div className="media-compose-section-title">
               <i className="ri-eye-line" />
               <span>등록 미리보기</span>
@@ -7299,6 +7319,7 @@ const MediaArchivePage: React.FC = () => {
                 window.setTimeout(() => setSearchFocused(false), 120);
               }}
               onKeyDown={handleSearchKeyDown}
+              aria-label="제목, 작성자, 컬렉션, 태그 검색"
               placeholder="제목, 작성자, 컬렉션, 태그 검색"
               aria-autocomplete="list"
               aria-expanded={showSearchSuggestions}
@@ -7349,9 +7370,19 @@ const MediaArchivePage: React.FC = () => {
         )}
       </section>
 
-      {loading || (activeSearchQuery && playlistsLoading && items.length === 0) ? (
+      {(itemsFailed || playlistsFailed) && (
+        <div role="alert" className="media-load-error">
+          <span>{itemsFailed ? '영상을' : '재생목록을'} 불러오지 못했습니다.</span>
+          <button type="button" className="media-ghost-button" onClick={() => {
+            if (playlistsFailed) void fetchPlaylists();
+            if (itemsFailed) void fetchItems(items.length ? page + 1 : 0, items.length > 0);
+          }}>다시 시도</button>
+        </div>
+      )}
+      {loading || (playlistsLoading && items.length === 0) ? (
         <div className="media-state">불러오는 중...</div>
-      ) : items.length === 0 && !hasSearchPlaylistResults ? (
+      ) : playlistsFailed || (itemsFailed && !items.length) ? null
+        : items.length === 0 && !(activeSearchQuery ? hasSearchPlaylistResults : playlists.length) ? (
         <div className="media-state media-state--empty">
           <i className={activeSearchQuery ? 'ri-search-line' : 'ri-film-line'} />
           <strong>{activeSearchQuery ? '검색 결과가 없습니다' : '아직 저장된 영상이 없습니다'}</strong>
@@ -7376,7 +7407,7 @@ const MediaArchivePage: React.FC = () => {
 
       <div ref={sentinelRef} className="media-sentinel">
         {loadingMore && <span>더 불러오는 중...</span>}
-        {!hasMore && items.length > 0 && <span>마지막입니다</span>}
+        {!itemsFailed && !hasMore && items.length > 0 && <span className="media-visually-hidden">마지막입니다</span>}
       </div>
     </main>
   );

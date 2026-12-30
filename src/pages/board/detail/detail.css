@@ -129,7 +129,7 @@
 }
 
 .top-action-btn.share:hover {
-    color: #7dd3fc;
+    color: var(--bill-accent);
     border-color: rgba(56, 189, 248, 0.34);
 }
 
@@ -343,7 +343,7 @@
     align-items: center;
     justify-content: center;
     padding: 2rem;
-    color: #9ca3af;
+    color: var(--bill-sub);
 }
 
 @keyframes spin {
@@ -366,8 +366,8 @@
     margin-top: 1rem;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #f9fafb;
+    background: var(--bill-accent);
+    color: var(--bill-on);
     padding: 0.65rem 1rem;
     font-size: 0.9rem;
     font-weight: 700;
@@ -375,7 +375,8 @@
 }
 
 .board-detail-retry-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--bill-current);
+    color: var(--bill-accent);
 }
 
 /* ==========================================================================
@@ -384,15 +385,13 @@
 
 .board-detail-container,
 .board-detail-modal-container {
-    --detail-bg: var(--bg-deep);
-    --detail-panel: #1b1b1c;
-    --detail-panel-2: #202022;
-    --detail-border: rgba(255, 255, 255, 0.09);
-    --detail-border-strong: rgba(255, 255, 255, 0.16);
-    --detail-text: #f8fafc;
-    --detail-muted: #a7aab2;
-    --detail-soft: #777a83;
-    --detail-blue: #5c8df6;
+    --detail-bg: var(--bill-bg);
+    --detail-border: var(--bill-rule);
+    --detail-border-strong: var(--bill-sub);
+    --detail-text: var(--bill-fg);
+    --detail-muted: var(--bill-sub);
+    --detail-soft: var(--bill-sub);
+    --detail-blue: var(--bill-accent);
 }
 
 .board-detail-container {
@@ -431,7 +430,7 @@
 
 .board-detail-header {
     margin-bottom: 0;
-    padding: 24px 0 22px;
+    padding: 14px 0;
     border-bottom: 1px solid var(--detail-border);
 }
 
@@ -440,7 +439,7 @@
 }
 
 .board-detail-header-top {
-    margin-bottom: 14px;
+    margin-bottom: 8px;
 }
 
 .board-detail-prefix {
@@ -453,7 +452,7 @@
     border-radius: 6px;
     border: 1px solid rgba(91, 141, 239, 0.38);
     background: rgba(91, 141, 239, 0.14) !important;
-    color: #aac5ff !important;
+    color: var(--detail-text) !important;
     font-size: 12px;
     font-weight: 800;
     line-height: 1;
@@ -463,31 +462,31 @@
 
 .board-detail-prefix--green {
     background: rgba(73, 181, 139, 0.13) !important;
-    color: #8be1c0 !important;
+    color: var(--detail-text) !important;
     border-color: rgba(73, 181, 139, 0.35);
 }
 
 .board-detail-prefix--blue {
     background: rgba(91, 141, 239, 0.14) !important;
-    color: #aac5ff !important;
+    color: var(--detail-text) !important;
     border-color: rgba(91, 141, 239, 0.38);
 }
 
 .board-detail-prefix--violet {
     background: rgba(154, 123, 239, 0.14) !important;
-    color: #c7b8ff !important;
+    color: var(--detail-text) !important;
     border-color: rgba(154, 123, 239, 0.36);
 }
 
 .board-detail-prefix--cyan {
     background: rgba(45, 212, 191, 0.12) !important;
-    color: #98f1e5 !important;
+    color: var(--detail-text) !important;
     border-color: rgba(45, 212, 191, 0.32);
 }
 
 .board-detail-prefix--slate {
     background: rgba(203, 213, 225, 0.12) !important;
-    color: #e2e8f0 !important;
+    color: var(--detail-text) !important;
     border-color: rgba(203, 213, 225, 0.26);
 }
 
@@ -508,7 +507,7 @@
     border-radius: 6px;
     background: rgba(239, 68, 68, 0.12);
     border: 1px solid rgba(239, 68, 68, 0.24);
-    color: #fca5a5;
+    color: var(--bill-off);
     font-size: 12px;
     font-weight: 800;
 }
@@ -523,7 +522,7 @@
 }
 
 .board-detail-meta {
-    margin-top: 18px;
+    margin-top: 10px;
     gap: 8px 12px;
     color: var(--detail-muted);
     font-size: 13px;
@@ -561,8 +560,8 @@
 }
 
 .top-action-btn {
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: 8px;
     background: rgba(148, 163, 184, 0.08);
     border-color: var(--detail-border);
@@ -572,21 +571,21 @@
 .top-action-btn:hover {
     background: rgba(91, 141, 239, 0.13);
     border-color: rgba(91, 141, 239, 0.35);
-    color: #d9e5ff;
+    color: var(--bill-accent);
 }
 
 .top-action-btn.delete:hover {
     background: rgba(239, 68, 68, 0.12);
     border-color: rgba(239, 68, 68, 0.28);
-    color: #fca5a5;
+    color: var(--bill-off);
 }
 
 .board-detail-body {
     min-height: 140px;
     margin: 0;
-    padding: 30px 0 38px;
+    padding: 16px 0 20px;
     border-bottom: 1px solid var(--detail-border);
-    color: #e8edf5;
+    color: var(--detail-text);
     font-size: 16px;
     line-height: 1.78;
     letter-spacing: 0;
@@ -597,7 +596,8 @@
 }
 
 .board-detail-body a {
-    color: #8fb3ff;
+    color: var(--detail-blue);
+    text-decoration: underline;
 }
 
 .board-detail-featured-image {
@@ -605,7 +605,7 @@
     border-radius: 10px;
     overflow: hidden;
     border: 1px solid var(--detail-border-strong);
-    background: #0e141b;
+    background: var(--bill-panel);
 }
 
 .board-detail-featured-image img {
@@ -618,7 +618,7 @@
 .board-detail-content-wrapper .comment-section,
 .board-detail-modal-content .comment-section {
     margin-top: 0;
-    padding-top: 30px;
+    padding-top: 16px;
     border-top: 0;
 }
 
@@ -673,7 +673,7 @@
 .board-detail-content-wrapper .comment-form-btn-submit,
 .board-detail-modal-content .comment-form-btn-submit {
     background: var(--detail-blue);
-    color: #fff;
+    color: var(--bill-on);
 }
 
 .board-detail-content-wrapper .comment-item,
@@ -728,19 +728,19 @@
 .board-detail-btn:hover {
     background: rgba(91, 141, 239, 0.13);
     border-color: rgba(91, 141, 239, 0.35);
-    color: #d9e5ff;
+    color: var(--bill-accent);
     filter: none;
 }
 
 .board-detail-btn-edit {
     background: var(--detail-blue);
     border-color: var(--detail-blue);
-    color: #fff;
+    color: var(--bill-on);
 }
 
 .board-detail-btn-delete {
     background: rgba(239, 68, 68, 0.12);
-    color: #fca5a5;
+    color: var(--bill-off);
     border-color: rgba(239, 68, 68, 0.28);
 }
 
@@ -750,7 +750,7 @@
     }
 
     .board-detail-header {
-        padding: 18px 0 18px;
+        padding: 10px 0 12px;
     }
 
     .board-detail-title {
@@ -759,7 +759,7 @@
     }
 
     .board-detail-meta {
-        margin-top: 14px;
+        margin-top: 10px;
         font-size: 12px;
     }
 
@@ -768,7 +768,7 @@
     }
 
     .board-detail-body {
-        padding: 24px 0 32px;
+        padding: 12px 0 16px;
         font-size: 15px;
         line-height: 1.72;
     }

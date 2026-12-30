@@ -598,7 +598,10 @@ export const MobileShell: React.FC = () => {
                       {currentPath === '/metronome' && (
                         <button
                           className="header-metronome-info-btn-inline"
-                          onClick={() => window.dispatchEvent(new CustomEvent('openMetronomeInfo'))}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            window.dispatchEvent(new CustomEvent('openMetronomeInfo'));
+                          }}
                           title="메트로놈 활용 가이드"
                           data-analytics-id="metronome_guide"
                           data-analytics-type="action"

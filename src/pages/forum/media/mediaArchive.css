@@ -1,15 +1,14 @@
 .media-archive-page {
-  --media-accent: #9ca3af;
-  --media-accent-strong: #e5e7eb;
+  --media-accent: var(--bill-accent);
+  --media-accent-strong: var(--bill-accent);
   --media-accent-soft: color-mix(in srgb, var(--bg-surface-2) 84%, var(--media-accent) 16%);
   --media-accent-border: color-mix(in srgb, var(--media-accent) 28%, var(--border-secondary));
   --media-selected-bg: color-mix(in srgb, var(--bg-surface-3) 78%, var(--text-primary) 8%);
   --media-selected-text: var(--text-primary);
   width: 100%;
-  min-height: 100svh;
-  padding: 14px 14px calc(110px + env(safe-area-inset-bottom));
-  background: var(--bg-deep);
-  color: var(--text-primary);
+  padding: 8px clamp(8px, 2.5vw, 16px);
+  background: var(--bill-bg);
+  color: var(--bill-fg);
   box-sizing: border-box;
   touch-action: pan-y;
 }
@@ -20,6 +19,16 @@ html.media-archive-page-active #root,
 html.media-archive-page-active .shell-container,
 html.media-archive-page-active .shell-main-content {
   overflow: visible !important;
+}
+
+/* The shell already reserves the fixed header and dock. */
+html.media-archive-page-active .shell-main-content {
+  padding-bottom: var(--bill-dock, calc(74px + env(safe-area-inset-bottom))) !important;
+}
+
+/* Keep the auth choice above the unsaved, still-mounted media form. */
+html.media-archive-page-active .LoginModal {
+  z-index: calc(var(--z-modal-stack-3, 13000) + 1);
 }
 
 html.media-archive-player-active,
@@ -54,14 +63,14 @@ html.media-archive-player-active .bottom-nav-container {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   max-width: 1160px;
-  margin: 0 auto 14px;
+  margin: 0 auto 8px;
 }
 
 .media-archive-header h1 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: clamp(1rem, 2.3vw, 1.35rem);
   line-height: 1.15;
   letter-spacing: 0;
 }
@@ -120,7 +129,8 @@ html.media-archive-player-active .bottom-nav-container {
   justify-content: center;
   gap: 7px;
   padding: 0 13px;
-  background: var(--media-selected-bg);
+  background: var(--bill-accent);
+  color: var(--bill-on);
   border-color: var(--media-accent-border);
 }
 
@@ -133,7 +143,8 @@ html.media-archive-player-active .bottom-nav-container {
 }
 
 .media-add-button--secondary {
-  background: var(--bg-surface-1);
+  background: var(--bill-panel);
+  color: var(--bill-fg);
 }
 
 .media-icon-button {
@@ -1598,15 +1609,26 @@ html.media-archive-player-active .bottom-nav-container {
 }
 
 .media-controls {
-  padding: 10px;
+  border: 0;
+  margin-bottom: 10px;
+  background: transparent;
 }
+
+.media-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 16px auto;
+}
+
+.media-load-error button { padding: 0 12px; }
 
 .media-search {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
   position: relative;
 }
 
@@ -2461,6 +2483,28 @@ html.media-archive-player-active .bottom-nav-container {
   transform-origin: center top;
 }
 
+.media-library-view:not(.media-library-search-view) {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.media-library-header > div {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.media-library-section--folders .media-folder-section-header {
+  display: none;
+}
+
+.media-sentinel {
+  min-height: 1px;
+  margin: 0 auto;
+}
+
 .media-playlist-detail.media-library-stack {
   animation: none !important;
   transform: none !important;
@@ -2764,7 +2808,7 @@ html.media-archive-player-active .bottom-nav-container {
 }
 
 .media-folder-row-main > i {
-  color: var(--text-tertiary);
+  color: var(--bill-sub);
   font-size: 1.2rem;
   transition: transform 130ms ease, color 130ms ease;
 }
@@ -3257,16 +3301,9 @@ html.media-archive-player-active .bottom-nav-container {
 
 .media-folder-room {
   overflow: visible;
-  border-color: var(--border-secondary);
-  background: var(--bg-surface-1);
-}
-
-.media-folder-room::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: var(--bg-surface-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .media-legacy-detail--uncategorized {
@@ -4039,11 +4076,14 @@ html.media-archive-player-active .bottom-nav-container {
   }
 }
 
+.media-state {
+  margin: 18px auto;
+  min-height: 80px;
+}
+
 .media-state,
 .media-sentinel {
   max-width: 1160px;
-  margin: 18px auto;
-  min-height: 80px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4115,19 +4155,13 @@ html.media-archive-player-active .bottom-nav-container {
     grid-template-columns: 1fr;
   }
 
-  .media-archive-header {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
   .media-header-actions {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+    gap: 5px;
   }
 
   .media-add-button {
-    width: 100%;
+    gap: 4px;
+    padding: 0 8px;
   }
 
   .media-folder-row-main {
@@ -4246,4 +4280,197 @@ html.media-archive-player-active .bottom-nav-container {
   .media-playlist-detail-header {
     grid-template-columns: auto minmax(0, 1fr);
   }
+}
+
+/* Keep drag editing on the original rows. Browse by poster when a folder has room. */
+.media-archive-page :is(.media-mini-list--detail, .media-search-result-list, .media-folder-list) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+
+.media-archive-page .media-mini-main-button {
+  grid-template-columns: clamp(86px, 35%, 156px) minmax(0, 1fr);
+}
+
+.media-mini-copy strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.media-library-covers .media-library-section--folders .media-folder-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.media-library-covers .media-library-section--folders .media-folder-row-main {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 14px;
+  background: var(--bill-panel);
+  border-color: var(--bill-rule);
+}
+
+.media-library-covers .media-library-section--folders .media-folder-cover-stack {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: clamp(95px, min(calc(33dvh - 119px), 17vw), 212px);
+}
+
+.media-library-covers .media-library-section--folders :is(.media-folder-cover-card, .media-folder-cover-empty) {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  opacity: 1;
+  box-shadow: none;
+}
+
+/* If the first image fails, the next usable image in the same stack stays visible. */
+.media-folder-cover-card:has(.media-folder-cover-image-fallback) { z-index: 0; }
+.media-folder-cover-image-fallback, .media-folder-cover-empty {
+  color: var(--bill-accent);
+  background: var(--bill-current);
+  font-size: 1.6rem;
+}
+
+.media-library-section--folders .media-folder-cover-count {
+  right: 7px;
+  bottom: 7px;
+  background: rgb(5 8 13 / 82%);
+  color: white;
+  font-size: 0.8rem;
+  border: 0;
+}
+
+.media-folder-row-main .media-folder-row-title strong {
+  font-size: 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.media-folder-row-copy small {
+  color: var(--bill-sub);
+  font-size: 0.81rem;
+}
+
+.media-folder-row-main .media-folder-source-button {
+  color: var(--bill-accent);
+  background: var(--bill-current);
+  font-size: 0.8rem;
+  min-height: 34px;
+}
+
+.media-folder-row-main:focus-visible,
+.media-archive-page button:focus-visible {
+  outline: 2px solid var(--bill-accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .media-folder-row-main:hover,
+  .media-library-covers .media-library-section--folders .media-folder-row-main:hover,
+  .media-mini-card:hover {
+    border-color: var(--bill-accent);
+  }
+}
+
+@media (max-width: 850px) {
+  .media-library-covers .media-library-section--folders .media-folder-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .media-library-covers .media-library-section--folders .media-folder-row-main {
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .media-library-covers .media-library-section--folders .media-folder-cover-stack {
+    height: clamp(46px, min(calc(27dvh - 130px), 28vw), 165px);
+  }
+
+  .media-library-covers .media-library-section--folders .media-folder-source-button {
+    position: absolute;
+    z-index: 5;
+    right: 9px;
+    top: 9px;
+    min-width: 34px;
+    width: 34px;
+    font-size: 1rem;
+    padding: 0;
+  }
+
+  .media-library-section--folders .media-folder-row-tags,
+  .media-library-section--folders .media-folder-source-button span {
+    display: none;
+  }
+
+  .media-folder-row-main .media-folder-row-title strong { font-size: 0.91rem; }
+  .media-folder-row-copy small { font-size: 0.76rem; }
+}
+
+@media (max-width: 370px) {
+  .media-add-button--secondary span { display: none; }
+  .media-add-button--secondary { width: 40px; }
+  .media-search { gap: 4px; }
+  .media-search button { padding: 0 8px; }
+  .media-search input { font-size: 0.84rem; }
+}
+
+/* A leaf folder already shows its card count in the video section. */
+.media-folder-room:not(:has(.media-folder-section--children, .media-playlist-detail-actions button)) .media-playlist-detail-toolbar {
+  display: none;
+}
+
+
+.media-folder-path-anchor { margin-bottom: 6px; }
+.media-folder-room .media-folder-path {
+  padding: 4px;
+  box-shadow: none;
+  background: var(--bill-bg);
+}
+
+.media-folder-room .media-folder-section {
+  margin-top: 6px;
+  gap: 5px;
+}
+
+.media-modal-panel .media-save-button {
+  position: sticky;
+  bottom: 0;
+  background: var(--bill-accent);
+  color: var(--bill-on);
+  z-index: 1;
+}
+
+@media (max-width: 900px) {
+  .media-compose-preview.is-empty { display: none; }
+  .media-preview-button--static { max-height: 18dvh; }
+  .media-preview-button--static img { object-fit: contain; }
+}
+
+@media (max-width: 650px) {
+  .media-mini-list--detail { gap: 5px; }
+  .media-mini-list--detail .media-mini-card { padding: 5px; min-height: 54px; }
+  .media-mini-list--detail .media-mini-main-button {
+    grid-template-columns: clamp(82px, 13dvh, 112px) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 400px) and (max-height: 720px) {
+  .media-archive-page { padding-block: 4px; }
+  .media-folder-room .media-folder-path { padding-block: 2px; }
+  .media-archive-header, .media-controls, .media-library-header { margin-bottom: 5px; }
+  .media-library-covers .media-folder-row-main > i { display: none; }
+  .media-library-covers .media-folder-row-copy { grid-column: 1 / -1; }
+  .media-library-covers .media-folder-row-title strong { font-size: 0.86rem; }
+  .media-library-covers .media-folder-cover-count { right: 2px; bottom: 2px; }
+  .media-library-covers .media-folder-source-button { left: 8px; right: auto; }
+  .media-mini-list--detail { gap: 3px; }
+  .media-mini-list--detail .media-mini-card { padding: 2px 3px; min-height: 48px; }
+  .media-mini-list--detail .media-mini-copy { gap: 1px; }
+  .media-mini-list--detail .media-mini-copy strong { font-size: 0.82rem; }
 }

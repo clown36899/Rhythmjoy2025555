@@ -156,7 +156,6 @@ const TempoToolPage: React.FC = () => {
     const isAccessCheckPending = isTempoToolVisibilityLoading || !isAuthCheckComplete;
     const isAccessBlocked = isTempoToolItemHidden(tempoToolVisibilitySettings, 'tempo-tool') && !isAdmin;
 
-    useEffect(() => { bpmRef.current = bpm; }, [bpm]);
     useEffect(() => { beatsRef.current = beatsPerMeasure; }, [beatsPerMeasure]);
     useEffect(() => { subdivisionRef.current = subdivision; }, [subdivision]);
     useEffect(() => { soundPresetRef.current = soundPreset; }, [soundPreset]);
@@ -177,7 +176,8 @@ const TempoToolPage: React.FC = () => {
     }, [confidence, tapTimes.length]);
 
     const setTempo = useCallback((nextBpm: number) => {
-        setBpm(normalizeBpm(nextBpm));
+        bpmRef.current = normalizeBpm(nextBpm);
+        setBpm(bpmRef.current);
     }, []);
 
     const ensureAudioContext = useCallback(() => {
@@ -548,7 +548,8 @@ const TempoToolPage: React.FC = () => {
         if (!context) return;
 
         const isReady = await resumeAudioContext(context);
-        if (!isReady) return;
+        // Reset, unmount or a second play request can win while audio is resuming.
+        if (!isReady || context !== audioContextRef.current || timerRef.current !== null || bpmRef.current <= DEFAULT_BPM) return;
 
         currentTickRef.current = 0;
         queuedNotesRef.current = [];
@@ -613,6 +614,7 @@ const TempoToolPage: React.FC = () => {
             stopMetronome();
             if (tapPulseTimerRef.current) clearTimeout(tapPulseTimerRef.current);
             void audioContextRef.current?.close();
+            audioContextRef.current = null;
         };
     }, [stopMetronome]);
 
@@ -625,17 +627,15 @@ const TempoToolPage: React.FC = () => {
                 <header className="tempo-tool-header tempo-tool-topbar">
                     <h2 aria-label="BPM 측정기/메트로놈">
                         <span className="tempo-tool-title-line">BPM 측정기</span>
-                        <span className="tempo-tool-title-separator" aria-hidden="true">/</span>
+                        <span className="tempo-tool-title-separator" aria-hidden="true">·</span>
                         <span className="tempo-tool-title-line">메트로놈</span>
                     </h2>
                     <div className="tempo-tool-status-row" aria-label="측정 상태">
                         <span>
-                            <b>{tapTimes.length}</b>
-                            taps
+                            탭 <b>{tapTimes.length}</b>
                         </span>
                         <span>
-                            <b>{confidenceLabel}</b>
-                            steady
+                            안정도 <b>{confidenceLabel}</b>
                         </span>
                     </div>
                 </header>
@@ -647,11 +647,35 @@ const TempoToolPage: React.FC = () => {
                         onClick={handleTapTempo}
                         aria-label="탭 템포 입력"
                     >
-                        <span className="tempo-tool-tap-label">TAP</span>
+                        <span className="tempo-tool-tap-label"><i className="ri-fingerprint-line" aria-hidden="true" /> TAP</span>
                         <span className="tempo-tool-bpm" aria-live="polite">{bpm}</span>
                         <span className="tempo-tool-bpm-label">BPM</span>
                     </button>
 
+                    <div
+                        className="tempo-tool-beat-grid"
+                        aria-label="박자 표시"
+                        style={{ '--tempo-grid-cols': String(totalTicks) } as React.CSSProperties}
+                    >
+                        {Array.from({ length: totalTicks }).map((_, tick) => {
+                            const isMainBeat = tick % subdivision === 0;
+                            const isDownbeat = tick === 0;
+                            return (
+                                <span
+                                    key={tick}
+                                    className={[
+                                        'tempo-tool-beat',
+                                        isMainBeat ? 'is-main' : 'is-sub',
+                                        isDownbeat ? 'is-downbeat' : '',
+                                        visualTick === tick ? 'is-active' : ''
+                                    ].join(' ')}
+                                />
+                            );
+                        })}
+                    </div>
+                </section>
+
+                <section className="tempo-tool-controls" aria-label="메트로놈 설정">
                     <div className="tempo-tool-command-strip">
                         <button
                             type="button"
@@ -668,6 +692,7 @@ const TempoToolPage: React.FC = () => {
                                 <button
                                     key={step}
                                     type="button"
+                                    disabled={step < 0 ? bpm <= MIN_BPM : bpm >= MAX_BPM}
                                     onClick={() => setTempo(bpm + step)}
                                 >
                                     {step > 0 ? `+${step}` : step}
@@ -675,9 +700,7 @@ const TempoToolPage: React.FC = () => {
                             ))}
                         </div>
                     </div>
-                </section>
 
-                <section className="tempo-tool-controls">
                     <div className="tempo-tool-meter-line">
                         <label className="tempo-tool-slider">
                             <span>BPM</span>
@@ -686,7 +709,11 @@ const TempoToolPage: React.FC = () => {
                                 min={DEFAULT_BPM}
                                 max={MAX_BPM}
                                 value={bpm}
-                                onChange={(event) => setTempo(Number(event.target.value))}
+                                onChange={(event) => {
+                                    const value = Number(event.currentTarget.value);
+                                    if (value === DEFAULT_BPM) resetTapTempo();
+                                    else setTempo(value);
+                                }}
                             />
                         </label>
 
@@ -703,6 +730,7 @@ const TempoToolPage: React.FC = () => {
                                 aria-label={`소리 볼륨 ${volume}%`}
                                 aria-valuetext={`${volume}%`}
                             />
+                            <b aria-hidden="true">{volume}%</b>
                         </label>
 
                         <label className="tempo-tool-sound-select">
@@ -734,6 +762,7 @@ const TempoToolPage: React.FC = () => {
                                     <button
                                         key={option.value}
                                         type="button"
+                                        aria-pressed={beatsPerMeasure === option.value}
                                         className={beatsPerMeasure === option.value ? 'is-active' : ''}
                                         onClick={() => {
                                             setBeatsPerMeasure(option.value);
@@ -754,6 +783,7 @@ const TempoToolPage: React.FC = () => {
                                     <button
                                         key={option.value}
                                         type="button"
+                                        aria-pressed={subdivision === option.value}
                                         className={subdivision === option.value ? 'is-active' : ''}
                                         onClick={() => {
                                             setSubdivision(option.value);
@@ -766,28 +796,6 @@ const TempoToolPage: React.FC = () => {
                                 ))}
                             </div>
                         </div>
-                    </div>
-
-                    <div
-                        className="tempo-tool-beat-grid"
-                        aria-label="박자 표시"
-                        style={{ '--tempo-grid-cols': String(totalTicks) } as React.CSSProperties}
-                    >
-                        {Array.from({ length: totalTicks }).map((_, tick) => {
-                            const isMainBeat = tick % subdivision === 0;
-                            const isDownbeat = tick === 0;
-                            return (
-                                <span
-                                    key={tick}
-                                    className={[
-                                        'tempo-tool-beat',
-                                        isMainBeat ? 'is-main' : 'is-sub',
-                                        isDownbeat ? 'is-downbeat' : '',
-                                        visualTick === tick ? 'is-active' : ''
-                                    ].join(' ')}
-                                />
-                            );
-                        })}
                     </div>
                 </section>
             </div>

@@ -1,766 +1,312 @@
-html.tempo-tool-page-active,
-html.tempo-tool-page-active body,
-html.tempo-tool-page-active #root {
-    height: 100svh;
-    max-height: 100svh;
-    overflow: hidden !important;
-}
-
-html.tempo-tool-page-active .shell-container {
-    height: 100svh;
-    min-height: 100svh;
-    max-height: 100svh;
-    overflow: hidden !important;
-}
-
 html.tempo-tool-page-active .shell-main-content {
-    height: 100svh;
+    height: 100dvh;
     min-height: 0;
-    max-height: 100svh;
     box-sizing: border-box;
     overflow: hidden !important;
 }
 
 .tempo-tool-container {
-    width: 100%;
-    height: calc(100svh - 172px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    min-height: 0;
-    overflow: hidden;
-    background:
-        linear-gradient(180deg, rgba(15, 23, 42, 0.04), transparent 36%),
-        var(--bg-surface-1);
-    color: var(--text-primary);
-    box-sizing: border-box;
+    container-type: size;
+    height: calc(var(--app-visual-viewport-height, 100dvh) - var(--app-shell-header-offset, 54px) - var(--bill-dock, 62px));
+    overflow: auto;
+    background: var(--bill-bg);
+    color: var(--bill-fg);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .tempo-tool-content {
-    width: min(100%, 760px);
+    --control-height: clamp(42px, 7cqh, 54px);
+    --gap: clamp(7px, 1.6cqh, 16px);
+    width: min(100%, 1024px);
     height: 100%;
-    min-height: 0;
-    margin: 0 auto;
-    padding: 7px clamp(14px, 4vw, 24px) 10px;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 9px;
+    min-height: 390px;
+    padding: clamp(10px, 3cqh, 36px) clamp(14px, 3vw, 32px);
     box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    grid-template-rows: auto minmax(0, 500px);
+    align-content: center;
+    gap: clamp(12px, 4cqh, 40px) 5%;
+    margin: auto;
 }
 
-.tempo-tool-topbar {
-    min-height: 42px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(128px, 210px);
+.tempo-tool-header {
+    grid-column: 1 / -1;
+    display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 6px;
+    font-weight: 700;
 }
 
 .tempo-tool-header h2 {
-    min-width: 0;
     margin: 0;
-    color: var(--text-primary);
-    font-size: 1.08rem;
-    font-weight: 950;
-    line-height: 1.05;
-    letter-spacing: 0;
     display: flex;
-    align-items: center;
-    gap: 0;
-}
-
-.tempo-tool-title-line {
-    display: inline-block;
+    gap: .25em;
+    line-height: 1.15;
+    font-size: clamp(16px, 2.2vw, 23px);
+    font-weight: 850;
+    color: var(--bill-fg);
     white-space: nowrap;
 }
 
-.tempo-tool-title-separator {
-    display: inline-block;
-    padding: 0 1px;
-}
+.tempo-tool-title-separator { color: var(--bill-accent); }
 
 .tempo-tool-status-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    justify-self: end;
-    width: 100%;
-}
-
-.tempo-tool-status-row span {
-    min-height: 34px;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 8px;
-    background: var(--bg-surface-2);
-    color: var(--text-tertiary);
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 1px;
-    font-size: 0.62rem;
-    font-weight: 850;
-    line-height: 1;
-    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    font-size: clamp(13px, 1.5vw, 16px);
+    color: var(--bill-sub);
 }
 
 .tempo-tool-status-row b {
-    color: var(--text-primary);
-    font-size: 0.9rem;
-    font-weight: 950;
-    font-variant-numeric: tabular-nums;
-    text-transform: none;
+    color: var(--bill-accent);
+    font-weight: 850;
 }
 
 .tempo-tool-core {
-    min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(92px, 124px);
-    gap: 8px;
-    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(10px, 3cqh, 28px);
+    min-width: 0;
 }
 
-.tempo-tool-tap-pad {
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-    border: 0;
-    border-radius: 18px;
-    background:
-        linear-gradient(135deg, rgba(244, 63, 94, 0.96), rgba(14, 165, 233, 0.9)),
-        #ec4899;
-    color: #fff;
-    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.18);
+.tempo-tool-content :is(button, select) {
     cursor: pointer;
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 7px;
-    padding: 12px;
-    user-select: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 90ms ease, box-shadow 160ms ease, filter 160ms ease;
 }
 
-.tempo-tool-tap-pad:active,
-.tempo-tool-tap-pad.is-tapping {
-    transform: scale(0.975);
-    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.24);
-    filter: saturate(1.08);
+.tempo-tool-content :is(button, input, select):focus-visible {
+    outline: 3px solid var(--bill-accent);
+    outline-offset: 2px;
 }
 
-.tempo-tool-tap-pad:focus-visible {
-    outline: 3px solid rgba(14, 165, 233, 0.44);
-    outline-offset: 4px;
+/* The grooves and the tick marks belong to the tap target itself. */
+.tempo-tool-tap-pad {
+    container-type: inline-size;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-self: center;
+    place-content: center;
+    height: 100%;
+    max-width: 100%;
+    max-height: min(39vw, 420px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    padding: 0;
+    border: 2px solid var(--bill-rule);
+    background: repeating-radial-gradient(circle, var(--bill-rule) 0 1px, var(--bill-panel) 2px 5px);
+    color: var(--bill-fg);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--bill-fg) 9%, transparent);
+    transition: transform .1s ease;
 }
 
-.tempo-tool-tap-label {
-    min-height: 24px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.18);
-    color: rgba(255, 255, 255, 0.92);
-    display: inline-grid;
-    align-items: center;
-    font-size: 0.72rem;
-    font-weight: 950;
-    line-height: 1;
-    letter-spacing: 0.08em;
+.tempo-tool-tap-pad::before,
+.tempo-tool-tap-pad::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    z-index: -1;
 }
 
-.tempo-tool-bpm {
-    font-size: 4.9rem;
-    font-weight: 950;
-    line-height: 0.82;
-    font-variant-numeric: tabular-nums;
+.tempo-tool-tap-pad::before {
+    inset: 2%;
+    background: repeating-conic-gradient(var(--bill-sub) 0 1deg, transparent 1deg 6deg);
+    mask-image: radial-gradient(circle closest-side, transparent 92%, black 93%);
 }
 
+.tempo-tool-tap-pad::after {
+    inset: 11%;
+    border: 3px solid var(--bill-accent);
+    background: var(--bill-bg);
+}
+
+.tempo-tool-tap-pad:is(:active, .is-tapping) { transform: scale(.975); }
+.tempo-tool-tap-pad:is(:active, .is-tapping)::after { background: var(--bill-current); }
+
+.tempo-tool-tap-label,
 .tempo-tool-bpm-label {
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 0.88rem;
-    font-weight: 950;
-    line-height: 1;
-    letter-spacing: 0.12em;
+    display: block;
+    font-size: clamp(12px, 6cqw, 22px);
+    font-weight: 850;
+    letter-spacing: .08em;
+    line-height: 1.2;
+    color: var(--bill-sub);
+}
+
+.tempo-tool-tap-label { color: var(--bill-accent); }
+.tempo-tool-bpm {
+    font-size: 32cqw;
+    font-weight: 900;
+    line-height: 1.17;
+    letter-spacing: -.045em;
+}
+
+.tempo-tool-beat-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--tempo-grid-cols), minmax(0, 1fr));
+    gap: clamp(3px, .5vw, 8px);
+    align-items: center;
+    height: 12px;
+}
+
+.tempo-tool-beat {
+    height: 100%;
+    border-radius: 6px;
+    background: var(--bill-rule);
+}
+
+.tempo-tool-beat.is-sub { height: 45%; }
+.tempo-tool-beat.is-downbeat { box-shadow: inset 0 0 0 2px var(--bill-accent); }
+.tempo-tool-beat.is-active { background: var(--bill-accent); height: 100%; }
+
+.tempo-tool-controls {
+    display: grid;
+    min-width: 0;
+    gap: var(--gap);
+    align-content: space-between;
+    padding: clamp(12px, 4cqh, 28px);
+    border-radius: 24px;
+    background: var(--bill-panel);
+    font-size: clamp(15px, 1.6vw, 17px);
+    font-weight: 750;
+}
+
+.tempo-tool-controls :is(button, select) {
+    background: var(--bill-bg);
+    color: var(--bill-fg);
+    border: 1px solid var(--bill-rule);
+    border-radius: 12px;
+    height: var(--control-height);
+    min-width: 0;
+    font: inherit;
+    padding: 0 3px;
 }
 
 .tempo-tool-command-strip,
-.tempo-tool-controls {
-    min-height: 0;
+.tempo-tool-stepper,
+.tempo-tool-segmented,
+.tempo-tool-options {
     display: grid;
-    gap: 7px;
+    gap: clamp(5px, .7vw, 9px);
 }
 
-.tempo-tool-command-strip {
-    grid-template-rows: minmax(52px, 0.78fr) minmax(0, 1fr);
-}
-
-.tempo-tool-play-btn {
-    min-width: 0;
-    min-height: 0;
-    border: 1px solid rgba(245, 158, 11, 0.34);
-    border-radius: 14px;
-    background: rgba(245, 158, 11, 0.14);
-    color: #f59e0b;
-    display: grid;
-    align-content: center;
-    justify-items: center;
+.tempo-tool-command-strip { grid-template-columns: 28% 1fr; }
+.tempo-tool-stepper, .tempo-tool-segmented { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tempo-tool-controls :is(.tempo-tool-play-btn, .tempo-tool-reset-btn) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 4px;
-    cursor: pointer;
-    font-size: 0.78rem;
-    font-weight: 950;
-    line-height: 1;
-    transition: transform 120ms ease, background 160ms ease, border-color 160ms ease;
 }
 
-.tempo-tool-play-btn i {
-    font-size: 1.45rem;
-    line-height: 1;
+.tempo-tool-controls i { font-size: 1.2em; }
+.tempo-tool-controls :is(.is-active, .tempo-tool-play-btn) {
+    background: var(--bill-accent);
+    color: var(--bill-on);
+    border-color: transparent;
 }
 
-.tempo-tool-play-btn:active {
-    transform: scale(0.96);
-}
-
-.tempo-tool-play-btn.is-playing {
-    border-color: rgba(20, 184, 166, 0.42);
-    background: rgba(20, 184, 166, 0.16);
-    color: #14b8a6;
-}
-
-.tempo-tool-play-btn:disabled {
-    opacity: 0.48;
-    cursor: not-allowed;
-    transform: none;
-}
-
-.tempo-tool-stepper {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-}
-
-.tempo-tool-stepper button,
-.tempo-tool-segmented button,
-.tempo-tool-reset-btn {
-    min-width: 0;
-    min-height: 32px;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 10px;
-    background: var(--bg-surface-2);
-    color: var(--text-secondary);
-    cursor: pointer;
-    font-size: 0.78rem;
-    font-weight: 900;
-    line-height: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    transition: transform 120ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease;
-}
-
-.tempo-tool-stepper button:active,
-.tempo-tool-segmented button:active,
-.tempo-tool-reset-btn:active {
-    transform: scale(0.96);
-}
-
-.tempo-tool-controls {
-    grid-template-rows: auto auto auto;
+.tempo-tool-controls .is-playing { background: var(--bill-fg); color: var(--bill-bg); }
+.tempo-tool-controls button:disabled {
+    background: transparent;
+    color: var(--bill-sub);
+    cursor: default;
+    opacity: 1;
 }
 
 .tempo-tool-meter-line {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(108px, 140px) auto;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 0 10px;
+}
+
+.tempo-tool-slider,
+.tempo-tool-sound-select,
+.tempo-tool-control-group {
+    display: grid;
+    grid-template-columns: 2.6em minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    color: var(--bill-sub);
 }
 
 .tempo-tool-slider {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
+    grid-column: 1 / -1;
+    min-height: calc(var(--control-height) - 2px);
 }
 
-.tempo-tool-slider span,
-.tempo-tool-group-label,
-.tempo-tool-sound-select span {
-    color: var(--text-tertiary);
-    font-size: 0.72rem;
-    font-weight: 900;
-    line-height: 1;
-}
-
+.tempo-tool-slider--volume { grid-template-columns: 2.6em minmax(0, 1fr) 3.4em; }
+.tempo-tool-slider b { text-align: right; color: var(--bill-fg); }
 .tempo-tool-slider input {
     width: 100%;
-    height: 8px;
+    height: 100%;
     margin: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    border-radius: 999px;
-    background: linear-gradient(90deg, rgba(244, 63, 94, 0.92), rgba(14, 165, 233, 0.88), rgba(20, 184, 166, 0.82));
-    outline: none;
-}
-
-.tempo-tool-slider--volume {
-    grid-template-columns: 38px minmax(0, 1fr);
-}
-
-.tempo-tool-slider--volume input {
-    background: linear-gradient(90deg, rgba(100, 116, 139, 0.72), rgba(245, 158, 11, 0.9));
-}
-
-.tempo-tool-slider input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 23px;
-    height: 23px;
-    border-radius: 50%;
-    border: 4px solid #0ea5e9;
-    background: #fff;
-    box-shadow: 0 7px 16px rgba(15, 23, 42, 0.24);
     cursor: pointer;
+    accent-color: var(--bill-accent);
 }
 
-.tempo-tool-slider input::-moz-range-thumb {
-    width: 23px;
-    height: 23px;
-    border-radius: 50%;
-    border: 4px solid #0ea5e9;
-    background: #fff;
-    box-shadow: 0 7px 16px rgba(15, 23, 42, 0.24);
-    cursor: pointer;
+.tempo-tool-sound-select select { padding-inline: .6em; }
+
+@media (hover: hover) {
+    .tempo-tool-controls :is(button:enabled, select):hover { border-color: var(--bill-accent); }
+    .tempo-tool-tap-pad:hover::after { background: var(--bill-current); }
 }
 
-.tempo-tool-sound-select {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-}
-
-.tempo-tool-sound-select select {
-    width: 100%;
-    min-width: 0;
-    height: 32px;
-    border: 1px solid rgba(14, 165, 233, 0.32);
-    border-radius: 10px;
-    background: var(--bg-surface-2);
-    color: var(--text-secondary);
-    font-size: 0.76rem;
-    font-weight: 900;
-    line-height: 1;
-    padding: 0 24px 0 9px;
-    appearance: none;
-    -webkit-appearance: none;
-    background-image:
-        linear-gradient(45deg, transparent 50%, currentColor 50%),
-        linear-gradient(135deg, currentColor 50%, transparent 50%);
-    background-position:
-        calc(100% - 13px) 13px,
-        calc(100% - 8px) 13px;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-    cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tempo-tool-sound-select select:focus-visible {
-    outline: 2px solid rgba(14, 165, 233, 0.42);
-    outline-offset: 2px;
-}
-
-.tempo-tool-reset-btn {
-    min-width: 84px;
-    padding: 0 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-}
-
-.tempo-tool-options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-}
-
-.tempo-tool-control-group {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-}
-
-.tempo-tool-segmented {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-}
-
-.tempo-tool-segmented button.is-active {
-    background: rgba(14, 165, 233, 0.18);
-    border-color: rgba(14, 165, 233, 0.45);
-    color: #0ea5e9;
-}
-
-.tempo-tool-beat-grid {
-    min-height: 24px;
-    display: grid;
-    grid-template-columns: repeat(var(--tempo-grid-cols, 12), minmax(6px, 1fr));
-    gap: 5px;
-    align-items: center;
-}
-
-.tempo-tool-beat {
-    height: 10px;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.22);
-    opacity: 0.78;
-    transition: transform 80ms ease, background 80ms ease, opacity 80ms ease;
-}
-
-.tempo-tool-beat.is-main {
-    height: 16px;
-    background: rgba(14, 165, 233, 0.34);
-}
-
-.tempo-tool-beat.is-downbeat {
-    background: rgba(244, 63, 94, 0.58);
-}
-
-.tempo-tool-beat.is-active {
-    transform: scaleY(1.22);
-    background: #f59e0b;
-    opacity: 1;
-}
-
-[data-theme='dark'] .tempo-tool-container {
-    background:
-        linear-gradient(180deg, rgba(14, 165, 233, 0.08), transparent 36%),
-        var(--bg-surface-1);
-}
-
-[data-theme='light'] .tempo-tool-container {
-    background:
-        linear-gradient(180deg, rgba(14, 165, 233, 0.06), transparent 36%),
-        var(--bg-base);
-}
-
-[data-theme='light'] .tempo-tool-status-row span,
-[data-theme='light'] .tempo-tool-stepper button,
-[data-theme='light'] .tempo-tool-segmented button,
-[data-theme='light'] .tempo-tool-sound-select select,
-[data-theme='light'] .tempo-tool-reset-btn {
-    background: var(--bg-surface-1);
-    border-color: var(--border-secondary);
-}
-
-[data-theme='light'] .tempo-tool-status-row b {
-    color: var(--text-primary);
-}
-
-@media (min-width: 720px) {
+@container ((width < 750px) and (height > 390px)) or (width < 540px) {
     .tempo-tool-content {
-        width: min(100%, 820px);
-        gap: 11px;
-        padding-top: 10px;
-        padding-bottom: 14px;
+        --control-height: clamp(36px, 7cqh, 50px);
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        max-width: 540px;
+        max-height: 900px;
+        min-height: 436px;
+        padding: var(--gap) 12px;
+        gap: var(--gap);
     }
-
-    .tempo-tool-core {
-        grid-template-columns: minmax(0, 1fr) minmax(118px, 150px);
-        gap: 12px;
-    }
-
-    .tempo-tool-bpm {
-        font-size: 6rem;
-    }
-
-    .tempo-tool-command-strip {
-        gap: 9px;
-    }
-
-    .tempo-tool-stepper {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 7px;
-    }
-
-    .tempo-tool-stepper button,
-    .tempo-tool-segmented button,
-    .tempo-tool-sound-select select,
-    .tempo-tool-reset-btn {
-        min-height: 36px;
-    }
+    .tempo-tool-tap-pad { max-height: min(78vw, 440px); }
+    .tempo-tool-core { gap: var(--gap); }
+    .tempo-tool-controls { padding: 12px; border-radius: 18px; }
 }
 
-@media (max-width: 520px) {
-    .tempo-tool-content {
-        padding-right: clamp(16px, 5vw, 24px);
-        padding-left: clamp(16px, 5vw, 24px);
-    }
-
-    .tempo-tool-topbar {
-        grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .tempo-tool-header h2 {
-        display: grid;
-        gap: 1px;
-        align-content: center;
-        font-size: clamp(0.78rem, 3.2vw, 0.9rem);
-        line-height: 1.05;
-    }
-
-    .tempo-tool-title-separator {
-        display: none;
-    }
-
-    .tempo-tool-status-row span {
-        min-height: 32px;
-        font-size: 0.58rem;
-    }
-
-    .tempo-tool-status-row b {
-        font-size: 0.82rem;
-    }
-
-    .tempo-tool-core {
-        grid-template-columns: minmax(0, 1fr) minmax(88px, 112px);
-    }
-
-    .tempo-tool-bpm {
-        font-size: 4.2rem;
-    }
-
-    .tempo-tool-meter-line {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(70px, 92px) minmax(64px, auto);
-        gap: 4px;
-    }
-
-    .tempo-tool-slider {
-        grid-template-columns: 28px minmax(0, 1fr);
-        gap: 5px;
-    }
-
-    .tempo-tool-slider--volume {
-        grid-template-columns: 30px minmax(0, 1fr);
-    }
-
-    .tempo-tool-sound-select {
-        grid-template-columns: 22px minmax(0, 1fr);
-        gap: 4px;
-    }
-
-    .tempo-tool-reset-btn {
-        min-width: 64px;
-        padding: 0 9px;
-    }
-
-    .tempo-tool-options {
-        grid-template-columns: minmax(0, 1fr);
-    }
+@container (width < 370px) {
+    .tempo-tool-header h2 { font-size: 14px; gap: .15em; }
+    .tempo-tool-status-row { gap: .5em; font-size: 12px; }
+    .tempo-tool-controls { font-size: 14px; padding: 8px; }
 }
 
-@media (max-height: 640px) {
+@container (width >= 540px) and (height <= 450px) {
     .tempo-tool-content {
-        gap: 6px;
-        padding-top: 4px;
-        padding-bottom: 6px;
+        --control-height: clamp(30px, 11cqh, 42px);
+        --gap: 4px;
+        grid-template-columns: 1fr 1.45fr;
+        min-height: 252px;
+        gap: 6px 3%;
+        padding: 6px 12px;
     }
-
-    .tempo-tool-topbar {
-        min-height: 34px;
-    }
-
-    .tempo-tool-header h2 {
-        font-size: clamp(0.74rem, 3vw, 0.84rem);
-    }
-
-    .tempo-tool-status-row span {
-        min-height: 28px;
-        border-radius: 7px;
-        font-size: 0.52rem;
-    }
-
-    .tempo-tool-status-row b {
-        font-size: 0.72rem;
-    }
-
-    .tempo-tool-core {
-        gap: 6px;
-    }
-
-    .tempo-tool-tap-pad {
-        border-radius: 14px;
-        gap: 4px;
-        padding: 8px;
-    }
-
-    .tempo-tool-tap-label {
-        min-height: 18px;
-        padding: 0 8px;
-        font-size: 0.58rem;
-    }
-
-    .tempo-tool-bpm {
-        font-size: 3.1rem;
-    }
-
-    .tempo-tool-bpm-label {
-        font-size: 0.68rem;
-    }
-
-    .tempo-tool-command-strip,
-    .tempo-tool-controls {
-        gap: 5px;
-    }
-
-    .tempo-tool-command-strip {
-        grid-template-rows: minmax(38px, 0.72fr) minmax(0, 1fr);
-    }
-
-    .tempo-tool-play-btn {
-        border-radius: 10px;
-        font-size: 0.68rem;
-    }
-
-    .tempo-tool-play-btn i {
-        font-size: 1.05rem;
-    }
-
-    .tempo-tool-stepper,
-    .tempo-tool-segmented {
-        gap: 4px;
-    }
-
-    .tempo-tool-stepper button,
-    .tempo-tool-segmented button,
-    .tempo-tool-reset-btn {
-        min-height: 26px;
-        border-radius: 8px;
-        font-size: 0.66rem;
-    }
-
-    .tempo-tool-meter-line,
-    .tempo-tool-options {
-        gap: 5px;
-    }
-
-    .tempo-tool-meter-line {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(68px, 88px) minmax(60px, auto);
-        gap: 4px;
-    }
-
-    .tempo-tool-slider,
-    .tempo-tool-control-group {
-        grid-template-columns: 28px minmax(0, 1fr);
-        gap: 5px;
-    }
-
-    .tempo-tool-slider--volume {
-        grid-template-columns: 28px minmax(0, 1fr);
-    }
-
-    .tempo-tool-slider span,
-    .tempo-tool-group-label,
-    .tempo-tool-sound-select span {
-        font-size: 0.62rem;
-    }
-
-    .tempo-tool-slider input {
-        height: 6px;
-    }
-
-    .tempo-tool-slider input::-webkit-slider-thumb {
-        width: 18px;
-        height: 18px;
-        border-width: 3px;
-    }
-
-    .tempo-tool-slider input::-moz-range-thumb {
-        width: 18px;
-        height: 18px;
-        border-width: 3px;
-    }
-
-    .tempo-tool-sound-select {
-        grid-template-columns: 22px minmax(0, 1fr);
-        gap: 4px;
-    }
-
-    .tempo-tool-sound-select select {
-        height: 26px;
-        border-radius: 8px;
-        font-size: 0.64rem;
-        padding-right: 18px;
-        padding-left: 7px;
-        background-position:
-            calc(100% - 10px) 11px,
-            calc(100% - 6px) 11px;
-        background-size: 4px 4px, 4px 4px;
-    }
-
-    .tempo-tool-reset-btn {
-        min-width: 60px;
-        padding: 0 7px;
-    }
-
-    .tempo-tool-beat-grid {
-        min-height: 17px;
-        gap: 3px;
-    }
-
-    .tempo-tool-beat {
-        height: 7px;
-    }
-
-    .tempo-tool-beat.is-main {
-        height: 11px;
-    }
+    .tempo-tool-controls { padding: 6px 12px; font-size: 14px; }
+    .tempo-tool-options { gap: var(--gap); }
+    .tempo-tool-header h2 { font-size: 16px; }
 }
 
-@media (max-height: 520px) {
+@media (prefers-reduced-motion: reduce) {
+    .tempo-tool-tap-pad { transition: none; }
+    .tempo-tool-tap-pad:is(:active, .is-tapping) { transform: none; }
+}
+
+@container (width >= 540px) and (height < 252px) {
     .tempo-tool-content {
-        gap: 4px;
-        padding-top: 3px;
-        padding-bottom: 4px;
+        --control-height: 27px;
+        min-height: 192px;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 4px 2%;
     }
-
-    .tempo-tool-topbar {
-        min-height: 30px;
-    }
-
-    .tempo-tool-header h2 {
-        font-size: clamp(0.68rem, 2.8vw, 0.76rem);
-        line-height: 1;
-    }
-
-    .tempo-tool-status-row {
-        gap: 4px;
-    }
-
-    .tempo-tool-status-row span {
-        min-height: 25px;
-    }
-
-    .tempo-tool-bpm {
-        font-size: 2.68rem;
-    }
-
-    .tempo-tool-tap-label {
-        display: none;
-    }
-
-    .tempo-tool-stepper button,
-    .tempo-tool-segmented button,
-    .tempo-tool-reset-btn {
-        min-height: 23px;
-    }
-
-    .tempo-tool-beat-grid {
-        min-height: 13px;
-    }
+    .tempo-tool-header { grid-column: 1; flex-direction: column; gap: 3px; }
+    .tempo-tool-controls { grid-column: 2; grid-row: 1 / -1; padding: 6px 8px; }
+    .tempo-tool-core { gap: 4px; }
 }

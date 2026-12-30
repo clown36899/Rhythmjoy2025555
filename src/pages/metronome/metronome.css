@@ -1,4 +1,14 @@
 .metronome-container {
+    --color-amber-500: var(--bill-accent);
+    --color-sky-500: var(--bill-accent);
+    --color-teal-500: var(--bill-accent);
+    --bg-surface-1: var(--bill-bg);
+    --bg-surface-2: var(--bill-panel);
+    --bg-surface-3: var(--bill-panel);
+    --text-tertiary: var(--bill-sub);
+    --text-secondary: var(--bill-sub);
+    --text-primary: var(--bill-fg);
+    user-select: none;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -10,7 +20,7 @@
     position: relative;
     /* Fullscreen adjustment: remove extra padding from shell header */
     /* padding-top: env(safe-area-inset-top); - Shell에서 처리하므로 제거 */
-    padding-bottom: env(safe-area-inset-bottom);
+
     padding-left: 20px;
     padding-right: 20px;
 }
@@ -20,7 +30,8 @@
     height: 100svh;
     min-height: 0;
     box-sizing: border-box;
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-top: var(--app-shell-header-offset, 54px) !important;
+    padding-bottom: var(--bill-dock, 74px) !important;
     overflow: hidden !important;
 }
 
@@ -337,12 +348,8 @@
     height: 100%;
     padding: 0;
     box-sizing: border-box;
-    overflow-y: hidden;
+    overflow-y: auto;
     overflow-x: hidden;
-}
-
-.metronome-content::-webkit-scrollbar {
-    display: none;
 }
 
 /* Visual Beating Area */
@@ -363,7 +370,10 @@
     display: flex;
     justify-content: center;
     gap: clamp(4px, 1vw, 8px);
-    padding: clamp(6px, 1.2svh, 14px) 20px;
+    flex-wrap: wrap;
+    row-gap: 14px;
+    padding: clamp(6px, 1.2svh, 14px) 8px;
+    box-sizing: border-box;
     position: relative;
     top: 0;
     z-index: 100;
@@ -382,7 +392,8 @@
     display: flex;
     align-items: center;
     gap: 0;
-    /* Dynamic spacing controlled by inline styles */
+    /* Keep beat subdivisions together, including their swing spacing. */
+    flex-shrink: 0;
 }
 
 .beat-indicator {
@@ -391,7 +402,7 @@
     border-radius: 50%;
     border: 0;
     padding: 0;
-    background: var(--bg-surface-3);
+    background: var(--bill-sub);
     transition: all 0.1s ease;
     opacity: 0.2;
     cursor: pointer;
@@ -485,6 +496,7 @@
 }
 
 .tempo-value-display {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -500,6 +512,7 @@
 
 .tempo-number-input {
     width: min(230px, 100%);
+    max-width: 100%;
     border: 0;
     background: transparent;
     color: var(--text-primary);
@@ -557,9 +570,9 @@
 }
 
 .tempo-tap-btn {
-    color: var(--color-amber-500);
-    background: rgba(245, 158, 11, 0.1);
-    border-color: rgba(245, 158, 11, 0.22);
+    color: var(--bill-accent);
+    background: var(--bill-current);
+    border-color: var(--bill-rule);
 }
 
 .tempo-step-btn:active,
@@ -586,7 +599,7 @@
     appearance: none;
     height: clamp(4px, 0.8svh, 6px);
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--bill-rule);
     outline: none;
 }
 
@@ -628,9 +641,9 @@
 }
 
 .utility-value {
-    color: var(--color-teal-500, #14b8a6);
-    background: rgba(20, 184, 166, 0.1);
-    border: 1px solid rgba(20, 184, 166, 0.18);
+    color: var(--bill-accent);
+    background: var(--bill-current);
+    border: 1px solid var(--bill-rule);
     border-radius: 8px;
     padding: 2px 7px;
     font-size: clamp(0.68rem, 1.55svh, 0.8rem);
@@ -761,7 +774,7 @@
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    max-width: 150px;
+    max-width: none;
 }
 
 .setting-label {
@@ -821,7 +834,12 @@
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    gap: 6px;
+    gap: 3px;
+}
+
+.swing-header .setting-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .swing-value {
@@ -875,12 +893,11 @@
     border-radius: 16px;
     background: var(--color-amber-500);
     border: none;
-    color: white;
+    color: var(--bill-on);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
 }
 
 .play-btn:active {
@@ -888,7 +905,8 @@
 }
 
 .play-btn.is-playing {
-    background: var(--color-red-500);
+    background: var(--bill-fg);
+    color: var(--bill-bg);
 }
 
 .play-btn i {
@@ -1021,7 +1039,7 @@
 
 .sound-btn.active {
     background: var(--color-amber-500);
-    color: #000 !important;
+    color: var(--bill-on) !important;
     border-color: var(--color-amber-500);
     box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
 }
@@ -1146,6 +1164,8 @@
     flex-direction: column;
     gap: 4px;
     animation: dropdownFadeIn 0.2s ease;
+    max-height: min(32dvh, 260px);
+    overflow-y: auto;
 }
 
 .dropdown-item {
@@ -1342,12 +1362,6 @@
 }
 
 @media (max-height: 700px) {
-    .metronome-shell.layout-compact .shell-main-content,
-    .metronome-shell.layout-wide .shell-main-content {
-        padding-top: calc(54px + env(safe-area-inset-top)) !important;
-        padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
-    }
-
     .metronome-container {
         padding-left: 14px;
         padding-right: 14px;
@@ -1382,4 +1396,39 @@
         padding: 7px;
         gap: 5px 8px;
     }
+}
+
+.metronome-container .tempo-number-input {
+    text-align: center;
+    margin-inline: auto;
+    border-radius: 12px;
+}
+
+.metronome-container .tempo-label { color: var(--bill-accent) !important; }
+
+@media (min-width: 560px) and (max-height: 619px) {
+    .metronome-content { max-width: 920px; }
+    .tempo-control-card {
+        display: grid;
+        padding-inline: 10px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        gap: 7px 14px;
+    }
+    .tempo-status-bar, .tempo-value-display, .tempo-stepper-row,
+    .tempo-control-card > .tempo-slider { grid-column: 1; }
+    .selector-row { grid-column: 2; grid-row: 1 / span 2; }
+    .rhythm-settings { grid-column: 2; grid-row: 3 / span 2; }
+    .utility-control-area, .swing-control-area { grid-column: 1 / -1; }
+    .metronome-container .utility-control-area { padding-bottom: 3px; }
+}
+
+
+@media (min-width: 560px) and (max-height: 370px) {
+    .metronome-display-area { gap: 0; }
+    .metronome-visualizer { padding-block: 4px; }
+    .tempo-control-card { gap: 4px 12px; padding-block: 3px; }
+    .tempo-status-bar span { min-height: 16px; }
+    .tempo-number-input { font-size: 1.9rem; }
+    .utility-control { gap: 2px; }
+    .rhythm-selector-main { padding-block: 4px; }
 }

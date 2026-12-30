@@ -167,6 +167,7 @@ export default function BoardDetailModal({ postId, category, isOpen, onClose, on
                     <button 
                         onClick={onClose} 
                         className="board-detail-modal-close"
+                        aria-label="게시물 상세 닫기"
                         data-analytics-id="board_detail_close"
                         data-analytics-type="action"
                         data-analytics-title="게시물 상세 닫기"

@@ -121,6 +121,14 @@ export default function StandardPostList({
         day: '2-digit',
     });
 
+    const renderFreeTitle = (post: StandardBoardPost) => (
+        <h3>
+            {canOpenPost(post) ? (
+                <button type="button" className="free-board-open">{post.title}</button>
+            ) : post.title}
+        </h3>
+    );
+
     const renderFreePrefix = (post: StandardBoardPost) => (
         <span className={`free-board-prefix free-board-prefix--${getPrefixTone(post)}`}>
             {getPrefixLabel(post)}
@@ -144,6 +152,8 @@ export default function StandardPostList({
             <button
                 className={`${className} ${favoritedPostIds?.has(post.id) ? 'active' : ''}`}
                 onClick={(e) => { e.stopPropagation(); onToggleFavorite(post.id); }}
+                aria-pressed={Boolean(favoritedPostIds?.has(post.id))}
+                aria-label={`즐겨찾기 ${post.favorites || 0}`}
                 title="즐겨찾기"
                 data-analytics-id="board_list_favorite"
                 data-analytics-type="action"
@@ -162,6 +172,8 @@ export default function StandardPostList({
             <button
                 className={`${className} ${likedPostIds?.has(post.id) ? 'active' : ''}`}
                 onClick={(e) => { e.stopPropagation(); onToggleLike(post.id); }}
+                aria-pressed={Boolean(likedPostIds?.has(post.id))}
+                aria-label={`좋아요 ${post.likes || 0}`}
                 title="좋아요"
                 data-analytics-id="board_list_like"
                 data-analytics-type="action"
@@ -186,7 +198,7 @@ export default function StandardPostList({
                     {renderFreePrefix(post)}
                 </div>
                 <div className="free-board-title-line">
-                    <h3>{post.title}</h3>
+                    {renderFreeTitle(post)}
                     {renderNewBadge(post)}
                 </div>
                 <div className="free-board-meta">
@@ -222,7 +234,7 @@ export default function StandardPostList({
                     {renderFreePrefix(post)}
                 </div>
                 <div className="free-board-mobile-title-line">
-                    <h3>{post.title}</h3>
+                    {renderFreeTitle(post)}
                     {renderNewBadge(post)}
                 </div>
                 <div className="free-board-mobile-meta">
@@ -396,7 +408,7 @@ export default function StandardPostList({
                     alignItems: 'center',
                     justifyContent: 'center',
                     padding: '60px 20px',
-                    color: '#888',
+                    color: isFreeBoard ? 'var(--bill-sub)' : '#888',
                     gap: '16px'
                 }}>
                     <div style={{
@@ -416,8 +428,8 @@ export default function StandardPostList({
                         className="board-empty-write-btn"
                         style={{
                             padding: '10px 20px',
-                            background: '#3b82f6',
-                            color: 'white',
+                            background: isFreeBoard ? 'var(--bill-accent)' : '#3b82f6',
+                            color: isFreeBoard ? 'var(--bill-on)' : 'white',
                             border: 'none',
                             borderRadius: '8px',
                             fontSize: '0.9rem',

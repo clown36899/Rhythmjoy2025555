@@ -31,6 +31,14 @@ const MAX_BPM = 250;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const clampBpm = (value: number) => Math.round(clamp(Number.isFinite(value) ? value : MIN_BPM, MIN_BPM, MAX_BPM));
 
+const meterOptions = [
+    { beats: 2, label: '2/4' },
+    { beats: 3, label: '3/4' },
+    { beats: 4, label: '4/4' },
+    { beats: 5, label: '5/4' },
+    { beats: 6, label: '6/8' },
+] as const;
+
 const RHYTHM_LIBRARY = [
     {
         id: 'straight',
@@ -1191,7 +1199,7 @@ const MetronomePageInner: React.FC = () => {
                         <div className="tempo-status-bar" aria-live="polite">
                             <span><i className="ri-bar-chart-box-line"></i>{isPlaying ? `Bar ${barCount + 1}` : '대기'}</span>
                             <span>{currentBeatLabel}.{currentSubLabel}</span>
-                            <span>{beatsPerMeasure}/4</span>
+                            <span>{meterOptions.find(({ beats }) => beats === beatsPerMeasure)?.label ?? `${beatsPerMeasure}/4`}</span>
                             <span>{subdivisionLabel}</span>
                             <span className={trainerEnabled ? 'is-live' : ''}>{trainerStatus}</span>
                         </div>
@@ -1343,8 +1351,9 @@ const MetronomePageInner: React.FC = () => {
 
                         <div className="rhythm-settings">
                             <div className="setting-group">
-                                <label className="setting-label">박자 (Time Signature)</label>
+                                <label className="setting-label" htmlFor="metronome-meter">박자</label>
                                 <select
+                                    id="metronome-meter"
                                     className="setting-select"
                                     value={beatsPerMeasure}
                                     onChange={(e) => {
@@ -1354,11 +1363,9 @@ const MetronomePageInner: React.FC = () => {
                                         currentSubBeatRef.current = 0;
                                     }}
                                 >
-                                    <option value="2">2/4</option>
-                                    <option value="3">3/4</option>
-                                    <option value="4">4/4</option>
-                                    <option value="5">5/4</option>
-                                    <option value="6">6/8 (2 group)</option>
+                                    {meterOptions.map(({ beats, label }) => (
+                                        <option key={beats} value={beats}>{label}{beats === 6 ? ' (두 묶음)' : ''}</option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -1372,8 +1379,9 @@ const MetronomePageInner: React.FC = () => {
                             </button>
 
                             <div className="setting-group">
-                                <label className="setting-label">분할 (Subdivision)</label>
+                                <label className="setting-label" htmlFor="metronome-subdivision">분할</label>
                                 <select
+                                    id="metronome-subdivision"
                                     className="setting-select"
                                     value={subdivision}
                                     onChange={(e) => {
@@ -1383,10 +1391,10 @@ const MetronomePageInner: React.FC = () => {
                                         currentSubBeatRef.current = 0;
                                     }}
                                 >
-                                    <option value="1">4분 음표 (Quarter)</option>
-                                    <option value="2">8분 음표 (8th)</option>
-                                    <option value="3">3연음 (Triplet)</option>
-                                    <option value="4">16분 음표 (16th)</option>
+                                    <option value="1">4분 음표</option>
+                                    <option value="2">8분 음표</option>
+                                    <option value="3">3연음</option>
+                                    <option value="4">16분 음표</option>
                                 </select>
                             </div>
                         </div>
@@ -1394,7 +1402,7 @@ const MetronomePageInner: React.FC = () => {
                         <div className="utility-control-area">
                             <div className="utility-control">
                                 <div className="utility-header">
-                                    <label className="setting-label" htmlFor="metronome-master-volume">Master Volume</label>
+                                    <label className="setting-label" htmlFor="metronome-master-volume">볼륨</label>
                                     <span className="utility-value">{masterVolume}%</span>
                                 </div>
                                 <input
@@ -1410,7 +1418,7 @@ const MetronomePageInner: React.FC = () => {
 
                             <div className="trainer-toggle-row">
                                 <div>
-                                    <span className="trainer-title">Tempo Trainer</span>
+                                    <span className="trainer-title">템포 트레이너</span>
                                     <span className="trainer-subtitle">{trainerStatus}</span>
                                 </div>
                                 <label className="trainer-switch">
@@ -1470,10 +1478,11 @@ const MetronomePageInner: React.FC = () => {
                                 {subdivision !== 3 && (
                                     <div className="swing-group">
                                         <div className="swing-header">
-                                            <label className="setting-label">Swing Ratio (타이밍 비율)</label>
+                                            <label className="setting-label" htmlFor="metronome-swing">스윙 비율</label>
                                             <span className="swing-value">{swingRatioLong}:{swingRatioShort}</span>
                                         </div>
                                         <input
+                                            id="metronome-swing"
                                             type="range"
                                             className="tempo-slider swing"
                                             min="0"
@@ -1492,10 +1501,11 @@ const MetronomePageInner: React.FC = () => {
                                 {/* 1& 3& Accent */}
                                 <div className="swing-group">
                                     <div className="swing-header">
-                                        <label className="setting-label">1& 3& Accent (Off-beat)</label>
+                                        <label className="setting-label" htmlFor="metronome-offbeat13">1·3 뒷박</label>
                                         <span className="swing-value intensity">{offbeat13Accent}%</span>
                                     </div>
                                     <input
+                                        id="metronome-offbeat13"
                                         type="range"
                                         className="tempo-slider accent"
                                         min="0"
@@ -1512,10 +1522,11 @@ const MetronomePageInner: React.FC = () => {
                                 {/* 2& 4& Accent */}
                                 <div className="swing-group">
                                     <div className="swing-header">
-                                        <label className="setting-label">2& 4& Accent (Off-beat)</label>
+                                        <label className="setting-label" htmlFor="metronome-offbeat24">2·4 뒷박</label>
                                         <span className="swing-value intensity">{offbeat24Accent}%</span>
                                     </div>
                                     <input
+                                        id="metronome-offbeat24"
                                         type="range"
                                         className="tempo-slider accent"
                                         min="0"
@@ -1532,10 +1543,11 @@ const MetronomePageInner: React.FC = () => {
                                 {/* 1 & 3 Accent (On-beat) */}
                                 <div className="swing-group">
                                     <div className="swing-header">
-                                        <label className="setting-label">1 & 3 Accent (On-beat)</label>
+                                        <label className="setting-label" htmlFor="metronome-onbeat13">1·3 정박</label>
                                         <span className="swing-value intensity">{downbeat13Accent}%</span>
                                     </div>
                                     <input
+                                        id="metronome-onbeat13"
                                         type="range"
                                         className="tempo-slider accent downbeat"
                                         min="0"
@@ -1553,10 +1565,11 @@ const MetronomePageInner: React.FC = () => {
                                 {/* Backbeat Accent */}
                                 <div className="swing-group">
                                     <div className="swing-header">
-                                        <label className="setting-label">Backbeat Accent (2박, 4박)</label>
+                                        <label className="setting-label" htmlFor="metronome-backbeat">2·4 정박</label>
                                         <span className="swing-value intensity">{backbeatAccent}%</span>
                                     </div>
                                     <input
+                                        id="metronome-backbeat"
                                         type="range"
                                         className="tempo-slider accent"
                                         min="0"
@@ -1575,10 +1588,11 @@ const MetronomePageInner: React.FC = () => {
                                     <>
                                         <div className="swing-group triplet-extra">
                                             <div className="swing-header">
-                                                <label className="setting-label">Triplet 2nd Note Vol</label>
+                                                <label className="setting-label" htmlFor="metronome-second">둘째 음량</label>
                                                 <span className="swing-value intensity">{triplet2ndAccent}%</span>
                                             </div>
                                             <input
+                                                id="metronome-second"
                                                 type="range"
                                                 className="tempo-slider accent triplet-2nd"
                                                 min="0"
@@ -1595,10 +1609,11 @@ const MetronomePageInner: React.FC = () => {
 
                                         <div className="swing-group triplet-extra">
                                             <div className="swing-header">
-                                                <label className="setting-label">Triplet 3rd Note Offset</label>
+                                                <label className="setting-label" htmlFor="metronome-third">셋째 지연</label>
                                                 <span className="swing-value intensity">{triplet3rdSwing}%</span>
                                             </div>
                                             <input
+                                                id="metronome-third"
                                                 type="range"
                                                 className="tempo-slider accent triplet-3rd"
                                                 min="0"

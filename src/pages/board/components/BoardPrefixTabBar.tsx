@@ -35,6 +35,7 @@ export default function BoardPrefixTabBar({ prefixes, selectedPrefixId, onPrefix
                         className={`board-prefix-item ${selectedPrefixId === null ? 'active' : ''}`}
                         onClick={() => onPrefixChange(null)}
                         ref={selectedPrefixId === null ? activeRef : null}
+                        aria-pressed={selectedPrefixId === null}
                         data-analytics-id="board_prefix_all"
                         data-analytics-type="tab"
                         data-analytics-title="머릿말: 전체"
@@ -56,6 +57,7 @@ export default function BoardPrefixTabBar({ prefixes, selectedPrefixId, onPrefix
                                 color: selectedPrefixId === prefix.id ? prefix.color : undefined,
                                 borderColor: selectedPrefixId === prefix.id ? prefix.color : undefined
                             }}
+                            aria-pressed={selectedPrefixId === prefix.id}
                             data-analytics-id={`board_prefix_${prefix.id}`}
                             data-analytics-type="tab"
                             data-analytics-title={`머릿말: ${prefix.name}`}

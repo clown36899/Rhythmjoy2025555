@@ -12,11 +12,16 @@ describe('StandardPostList free-board heading', () => {
         const props = { posts: [post], onPostClick: vi.fn(), category: 'free', isAdmin: true };
         const { container, rerender } = render(<StandardPostList {...props} unreadPostIds={new Set(['private-post'])} />);
         expect(container.querySelectorAll('[aria-label="아직 읽지 않은 새 글"]')).toHaveLength(2);
+        expect(container.querySelectorAll('button.free-board-open')).toHaveLength(2);
+        rerender(<StandardPostList {...props} isAdmin={false} currentUserId="visitor" />);
+        expect(container.querySelector('button.free-board-open')).toBeNull();
+        rerender(<StandardPostList {...props} isAdmin={false} currentUserId="other-member" />);
+        expect(container.querySelectorAll('button.free-board-open')).toHaveLength(2);
         rerender(<StandardPostList {...props} unreadPostIds={new Set()} />);
         expect(container.querySelector('[aria-label="아직 읽지 않은 새 글"]')).toBeNull();
     });
 
-    it('renders the prefix as a compact row above the mobile title', () => {
+    it('keeps the prefix separate from the clickable mobile title', () => {
         const { container } = render(
             <StandardPostList
                 posts={[{
