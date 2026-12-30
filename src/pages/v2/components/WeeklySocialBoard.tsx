@@ -1,13 +1,24 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
+import { copyToClipboard } from '../../../utils/contactLink';
 import { getCalendarTodayDateKey, isEventShownOnCalendarDate } from '../../../utils/calendarEventVisibility';
 import { getCalendarSocialDisplayText, getCalendarSocialSourceInfo, isCalendarSocialLikeEvent } from '../../calendar/utils/calendarEventKind';
 import { getLightweightEventImage } from '../../../utils/getEventThumbnail';
 import { toMapSafeVenueName } from '../../../utils/venueNormalization.mjs';
 import type { Event } from '../utils/eventListUtils';
 
-const regions = ['서울', '인천·경기', '부산', '충청·호남', '전국'] as const;
+const regionCodes = {
+    '서울': 'seoul',
+    '인천·경기': 'incheon-gyeonggi',
+    '부산': 'busan',
+    '충청·호남': 'chungcheong-honam',
+    '전국': 'all',
+} as const;
+type Region = keyof typeof regionCodes;
+const regions = Object.keys(regionCodes) as Region[];
+const firstWeek = -8;
+const lastWeek = 12;
 const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 const place = (e: Event) => (e.venue_name || e.place_name || e.location || e.address || '장소 미정').trim();
 
@@ -59,13 +70,37 @@ function stateOf(e: Event) {
     return { tone: 'notice', text: label === '소셜' ? '행사 공지' : label, symbol: '●' };
 }
 
-type Selection = { date: string; title: string; items: Event[] };
+type Selection = { date: string; title: string; items: Event[]; shareUrl?: string };
 type Props = { hasFavorites?: boolean; todayOrder?: string[]; events: Event[]; scope: string; onEventClick: (event: Event) => void };
 
 function SocialDetails({ selection, close, open }: {
     selection: Selection; close: () => void; open: Props['onEventClick'];
 }) {
     const ref = useRef<HTMLDialogElement>(null);
+    const [copied, setCopied] = useState(false);
+    const shareDay = async () => {
+        const url = selection.shareUrl;
+        if (!url) return;
+        const title = selection.date + ' ' + selection.title;
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, text: title, url });
+                return;
+            } catch (error) {
+                if ((error as Error).name === 'AbortError') return;
+            }
+        }
+        try {
+            if (!navigator.clipboard?.writeText) {
+                window.prompt('소셜 일정 링크를 복사해 주세요.', url);
+                return;
+            }
+            await copyToClipboard(url);
+            setCopied(true);
+        } catch {
+            window.prompt('소셜 일정 링크를 복사해 주세요.', url);
+        }
+    };
     useLayoutEffect(() => {
         const dialog = ref.current!;
         dialog.showModal();
@@ -75,6 +110,9 @@ function SocialDetails({ selection, close, open }: {
         onClick={e => { if (e.target === e.currentTarget) close(); }} aria-label={selection.title}>
         <div>
             <div className="bill-line"><strong>{selection.date.slice(5).replace('-', '.')} · {selection.title}</strong>
+                {selection.shareUrl && <button type="button" aria-live="polite" onClick={shareDay}>
+                    {copied ? '복사됨' : '공유'}
+                </button>}
                 <button type="button" onClick={close} aria-label="닫기"><i className="ri-close-line" /></button></div>
             {!selection.items.length && <p>등록된 일정이 없어요. 휴무는 확인되지 않았어요.</p>}
             {selection.items.map(e => {
@@ -102,15 +140,24 @@ function SocialDetails({ selection, close, open }: {
 
 export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, todayOrder = [] }: Props) {
     const today = getCalendarTodayDateKey();
-    const [picked, setSelected] = useState<string | null>(null);
-    const [offset, setOffset] = useState(0);
-    const [region, setRegion] = useState<string>('서울');
+    const location = useLocation();
+    const navigate = useNavigate();
+    const params = new URLSearchParams(location.search);
+    const requestedRegion = params.get('region');
+    const region = regions.find(r => regionCodes[r] === requestedRegion || r === requestedRegion) ?? '서울';
+    const requestedDate = params.get('date') ?? '';
+    // Week boundaries are Monday in Korea. Keep malformed and out-of-range URLs out of socialWeek.
+    const offset = useMemo(() => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) return 0;
+        const week = Math.floor((Date.parse(requestedDate) - Date.parse(socialWeek(today, 0)[0])) / (7 * 86400000));
+        return week >= firstWeek && week <= lastWeek && socialWeek(today, week).includes(requestedDate) ? week : 0;
+    }, [today, requestedDate]);
     const [selection, setSelection] = useState<Selection | null>(null);
     const [page, setPage] = useState(0);
     const [limit, setLimit] = useState(8);
     const table = useRef<HTMLDivElement>(null);
     const dates = useMemo(() => socialWeek(today, offset), [today, offset]);
-    const selected = picked && dates.includes(picked) ? picked : (offset === 0 ? today : dates[0]);
+    const selected = dates.includes(requestedDate) ? requestedDate : today;
     const rows = useMemo(() => weeklyRows(events, dates, region), [events, dates, region]);
     useLayoutEffect(() => {
         const node = table.current;
@@ -126,21 +173,49 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
     }, []);
     const pages = Math.max(1, Math.ceil(rows.length / limit));
     const current = Math.min(page, pages - 1);
-    const changeWeek = (to: number) => {
-        setOffset(to);
-        setSelected(socialWeek(today, to)[Math.max(0, dates.indexOf(selected))]);
-        setPage(0);
+    const day = dates.indexOf(selected);
+    const showDay = params.get('social') === 'day' && requestedDate === selected &&
+        (requestedRegion === region || requestedRegion === regionCodes[region]);
+    const updateBoard = (area: Region, date: string, show = false, replace = false) => {
+        const next = new URLSearchParams(params);
+        next.set('region', regionCodes[area]);
+        next.set('date', date);
+        if (show) next.set('social', 'day');
+        else next.delete('social');
+        if (next.toString() !== params.toString()) {
+            navigate({ search: next.toString(), hash: location.hash }, {
+                replace, state: location.state, preventScrollReset: true,
+            });
+        }
+        if (region !== area || date !== selected) setPage(0);
+    };
+    const changeWeek = (to: number) => updateBoard(region, socialWeek(today, to)[day]);
+
+    let details = selection;
+    if (showDay) {
+        const link = new URL('/', window.location.origin);
+        link.search = new URLSearchParams({ dance: scope, date: selected, region: regionCodes[region], social: 'day' }).toString();
+        details = {
+            date: selected,
+            title: weekdays[day] + '요일 소셜 · ' + region,
+            items: rows.flatMap(([, cells]) => cells[day]),
+            shareUrl: link.href,
+        };
+    }
+    const close = () => {
+        if (showDay) updateBoard(region, selected, false, true);
+        setSelection(null);
     };
     return <div className="bill-board">
         <nav className="bill-regions" aria-label="소셜 지역">
             {regions.map(r => <button key={r} type="button" aria-pressed={region === r}
-                onClick={() => { setRegion(r); setPage(0); }}>{r}</button>)}
+                onClick={() => updateBoard(r, selected)}>{r}</button>)}
         </nav>
         <div className="bill-line bill-week">
-            <button aria-label="이전 주" disabled={offset <= -8} onClick={() => changeWeek(offset - 1)}><i className="ri-arrow-left-s-line" /></button>
-            <strong>{selected.slice(5).replace('-', '.')} {weekdays[dates.indexOf(selected)]}요일</strong>
-            <button aria-label="다음 주" disabled={offset >= 12} onClick={() => changeWeek(offset + 1)}><i className="ri-arrow-right-s-line" /></button>
-            <button onClick={() => { setOffset(0); setSelected(null); setPage(0);
+            <button aria-label="이전 주" disabled={offset <= firstWeek} onClick={() => changeWeek(offset - 1)}><i className="ri-arrow-left-s-line" /></button>
+            <strong>{selected.slice(5).replace('-', '.')} {weekdays[day]}요일</strong>
+            <button aria-label="다음 주" disabled={offset >= lastWeek} onClick={() => changeWeek(offset + 1)}><i className="ri-arrow-right-s-line" /></button>
+            <button onClick={() => { updateBoard(region, today); setPage(0);
                 const order = new Map(todayOrder.map((id, index) => [id, index]));
                 const items = events.filter(e => isEventShownOnCalendarDate(e, today))
                     .sort((a, b) => (order.get(String(a.id)) ?? Infinity) - (order.get(String(b.id)) ?? Infinity));
@@ -158,10 +233,10 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         <div ref={table} className="bill-grid">
             <strong>장소</strong>
             {dates.map((date, i) => <button key={date} type="button" className="bill-day" aria-pressed={date === selected}
-                onClick={() => { setSelected(date); setSelection({ date, title: weekdays[i] + '요일 소셜 · ' + region, items: rows.flatMap(([, cells]) => cells[i]) }); }}>
+                onClick={() => updateBoard(region, date, true)}>
                 {weekdays[i]}<b>{date.slice(8)}</b></button>)}
             {!rows.length && <div className="bill-empty">이 주에 등록된 {region} 소셜이 없어요.<br />휴무 여부는 확인되지 않았어요.
-                {region !== '전국' && <button onClick={() => { setRegion('전국'); setPage(0); }}>전국 보기</button>}</div>}
+                {region !== '전국' && <button onClick={() => updateBoard('전국', selected)}>전국 보기</button>}</div>}
             {rows.slice(current * limit, (current + 1) * limit).map(([venue, cells]) => <React.Fragment key={venue}>
                 <strong title={venue}>{venue}</strong>
                 {cells.map((items, i) => {
@@ -174,7 +249,7 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
                         aria-label={venue + ' ' + weekdays[i] + '요일 ' + text}
                         title={items.length ? text : undefined}
                         onClick={() => {
-                            setSelected(dates[i]);
+                            updateBoard(region, dates[i]);
                             if (items.length === 1) onEventClick(items[0]);
                             else setSelection({ date: dates[i], title: venue, items });
                         }}>
@@ -186,6 +261,6 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
                 })}
             </React.Fragment>)}
         </div>
-        {selection && <SocialDetails selection={selection} close={() => setSelection(null)} open={onEventClick} />}
+        {details && <SocialDetails selection={details} close={close} open={onEventClick} />}
     </div>;
 }

@@ -8,6 +8,41 @@ import { WeeklySocialBoard, socialWeek, weeklyRows } from './WeeklySocialBoard';
 describe('weekly social board', () => {
     const venue = { category: 'social', venue_name: '해피홀', address: '서울 마포구', title: '정기 소셜' };
 
+    it('restores a specific weekly social from a shared home URL and keeps the chosen weekday', () => {
+        const dates = socialWeek(getCalendarTodayDateKey(), 2);
+        const records = [
+            { ...venue, id: 1, date: dates[4] },
+            { ...venue, id: 2, date: dates[4], venue_name: '스윙243', address: '부산광역시' },
+        ] as Event[];
+        const { getByRole, getByLabelText, queryByLabelText } = render(
+            <MemoryRouter initialEntries={['/?dance=swing&region=busan&date=' + dates[4]]}>
+                <WeeklySocialBoard events={records} scope="swing" onEventClick={vi.fn()} />
+            </MemoryRouter>,
+        );
+        expect(getByRole('button', { name: '부산', pressed: true })).toBeVisible();
+        expect(getByRole('button', { pressed: true, name: /금/ })).toHaveTextContent(dates[4].slice(8));
+        expect(getByLabelText(/스윙243 금요일/)).toBeEnabled();
+        expect(queryByLabelText(/해피홀 금요일/)).toBeNull();
+        fireEvent.click(getByLabelText('이전 주'));
+        expect(getByRole('button', { pressed: true, name: /금/ }))
+            .toHaveTextContent(socialWeek(getCalendarTodayDateKey(), 1)[4].slice(8));
+    });
+
+    it('falls back to Seoul today for invalid region and date links, including normalized calendar overflow', () => {
+        const today = getCalendarTodayDateKey();
+        for (const date of ['not-a-date', today.slice(0, 4) + '-02-31', socialWeek(today, 13)[0], socialWeek(today, -9)[0]]) {
+            const { getByRole, queryByRole, unmount } = render(
+                <MemoryRouter initialEntries={['/?region=unknown&social=day&date=' + date]}>
+                    <WeeklySocialBoard events={[]} scope="swing" onEventClick={vi.fn()} />
+                </MemoryRouter>,
+            );
+            expect(getByRole('button', { name: '서울', pressed: true })).toBeVisible();
+            expect(getByRole('button', { name: /[월화수목금토일]\s*\d{2}/, pressed: true })).toHaveTextContent(today.slice(8));
+            expect(queryByRole('dialog')).toBeNull();
+            unmount();
+        }
+    });
+
     it('keeps separate occurrences and gaps across a year boundary, using the venue address first', () => {
         const dates = socialWeek('2027-01-03', 0);
         expect(dates[0]).toBe('2026-12-28');

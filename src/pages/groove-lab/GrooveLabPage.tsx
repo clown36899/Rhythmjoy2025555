@@ -326,7 +326,26 @@ const VOICE_MODEL_EVIDENCE: Partial<Record<GrooveVoice, readonly (keyof typeof E
     'blue-note': ['guitar-model', 'guitar-pluck'],
 };
 
+const labPanels = [
+    ['presets', '악기 선택'],
+    ['settings', '연습 설정'],
+    ['timeline', '패턴 보기'],
+    ['evidence', '조사 근거'],
+] as const;
+
 const GrooveLabPage: React.FC = () => {
+    const [panel, setPanel] = useState<typeof labPanels[number][0]>('presets');
+
+    // The settings are always visible alongside the selected panel in wide layouts.
+    useEffect(() => {
+        if (panel !== 'settings') return;
+        const wide = window.matchMedia('(min-width: 920px)');
+        const showPresets = () => { if (wide.matches) setPanel('presets'); };
+        wide.addEventListener('change', showPresets);
+        showPresets();
+        return () => wide.removeEventListener('change', showPresets);
+    }, [panel]);
+
     const [presetId, setPresetId] = useState<GroovePresetId>('swing-ensemble');
     const [feel, setFeel] = useState<GrooveFeel>('adaptive');
     const [bpm, setBpm] = useState(140);
@@ -607,117 +626,133 @@ const GrooveLabPage: React.FC = () => {
 
     return (
         <main className="groove-lab-page" onDragStart={(event) => event.preventDefault()}>
-            <div className="groove-lab-content">
+            <div className="groove-lab-content" data-panel={panel}>
                 <section className="groove-lab-intro" aria-labelledby="groove-lab-title">
                     <div>
-                        <span className="groove-lab-beta">SAMPLED + MODELED · 17 VOICES · {GROOVE_PRESETS.length} PRESETS</span>
-                        <h1 id="groove-lab-title">악기별 리듬 그루브 랩</h1>
-                        <p>박자만 세지 않고, 리듬 계열마다 악기가 맡는 위치·강세·음높이 표현을 반복합니다.</p>
+                        <span className="groove-lab-beta">17개 음색 · {GROOVE_PRESETS.length}개 프리셋</span>
+                        <h1 id="groove-lab-title">그루브 랩</h1>
+                        <p>{preset.name}</p>
                     </div>
                     <div className="groove-lab-ratio" aria-label={hasRatioControl ? `현재 타이밍 비율 ${swingRatio} 대 1` : '이 프리셋은 라이드 스윙 비율을 사용하지 않음'}>
-                        <span>TIME FEEL · {loopBars} BAR LOOP</span>
+                        <span>{loopBars}마디 반복</span>
                         <strong>{preset.fixedTripletGrid ? '2:1' : preset.timingLocked ? 'LOCK' : hasRatioControl ? `${swingRatio.toFixed(2)}:1` : 'PULSE'}</strong>
                         <small>{preset.fixedTripletGrid ? '고정 셋잇단 격자' : preset.timingLocked ? '프리셋 고정 타이밍' : hasRatioControl ? getFeelLabel(feel) : '라이드 비율 비적용'}</small>
                     </div>
                 </section>
 
-                <section className="groove-lab-transport" aria-label="재생 및 템포">
-                    <button className="groove-lab-tap" type="button" onClick={handleTap} aria-label="탭으로 BPM 측정">
-                        <span>TAP</span>
-                        <strong>{bpm}</strong>
-                        <small>BPM</small>
-                    </button>
-                    <div className="groove-lab-play-column">
-                        <button
-                            type="button"
-                            className={`groove-lab-play ${isPlaying ? 'is-playing' : ''}`}
-                            onClick={() => void handlePlay()}
-                            aria-label={isPlaying ? '그루브 정지' : '그루브 재생'}
-                        >
-                            <i className={isPlaying ? 'ri-pause-fill' : 'ri-play-fill'} aria-hidden="true" />
-                            <span>{isPlaying ? '정지' : '듣기'}</span>
+                <div className="groove-lab-tools">
+                    <section className="groove-lab-transport" aria-label="재생 및 템포">
+                        <button className="groove-lab-tap" type="button" onClick={handleTap} aria-label="탭으로 BPM 측정">
+                            <span>TAP</span>
+                            <strong>{bpm}</strong>
+                            <small>BPM</small>
                         </button>
-                        <div className="groove-lab-steps" aria-label="BPM 미세 조정">
-                            {[-5, -1, 1, 5].map((step) => (
-                                <button key={step} type="button" onClick={() => updateBpm(bpm + step)}>
-                                    {step > 0 ? `+${step}` : step}
+                        <div className="groove-lab-play-column">
+                            <button
+                                type="button"
+                                className={`groove-lab-play ${isPlaying ? 'is-playing' : ''}`}
+                                onClick={() => void handlePlay()}
+                                aria-label={isPlaying ? '그루브 정지' : '그루브 재생'}
+                            >
+                                <i className={isPlaying ? 'ri-pause-fill' : 'ri-play-fill'} aria-hidden="true" />
+                                <span>{isPlaying ? '정지' : '듣기'}</span>
+                            </button>
+                            <div className="groove-lab-steps" aria-label="BPM 미세 조정">
+                                {[-5, -1, 1, 5].map((step) => (
+                                    <button key={step} type="button" onClick={() => updateBpm(bpm + step)}>
+                                        {step > 0 ? `+${step}` : step}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="groove-lab-control-card" aria-label="스윙 표현 설정">
+                        <div className="groove-lab-control-head">
+                            <div>
+                                <span>표현 방식</span>
+                                <strong>{preset.fixedTripletGrid || preset.timingLocked ? '프리셋 고정' : preset.id === 'swing-ensemble' ? '라이드·가이드 분할 비교' : hasRatioControl ? '선택 악기 분할 비교' : '박·강세·발음 비교'}</strong>
+                            </div>
+                            <label>
+                                음량 {volume}%
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    value={volume}
+                                    onChange={(event) => setVolume(Number(event.target.value))}
+                                    aria-label="음량"
+                                />
+                            </label>
+                        </div>
+                        <div className="groove-lab-feels" role="group" aria-label="스윙 표현">
+                            {(hasRatioControl ? feelOptions : [effectiveFeel]).map((option) => (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    className={effectiveFeel === option ? 'active' : ''}
+                                    onClick={() => setFeel(option)}
+                                    aria-pressed={effectiveFeel === option}
+                                    disabled={!hasRatioControl || preset.fixedTripletGrid || preset.timingLocked}
+                                >
+                                    {getFeelLabel(option)}
                                 </button>
                             ))}
                         </div>
-                    </div>
-                </section>
+                        <p className="groove-lab-feel-note">
+                            {preset.fixedTripletGrid
+                                ? '이 프리셋은 세 칸이 같은 정확한 셋잇단음 격자를 사용합니다.'
+                                : preset.timingLocked
+                                    ? '연구된 대표 패턴의 기준 격자를 고정해 악기 사이의 맞물림을 비교합니다.'
+                                : !hasRatioControl
+                                    ? '이 악기는 라이드의 롱–숏 비율을 적용하지 않습니다. 박의 위치, 강세와 발음 길이로 역할을 표현합니다.'
+                                : feel === 'adaptive'
+                                ? `드러머 라이드 측정 경향을 교육용으로 보간해 ${bpm} BPM에서 ${swingRatio.toFixed(2)}:1로 재생합니다. 이 간격은 라이드와 설명 가이드의 OFF에만 적용하고 베이스의 네 박은 균등하게 유지합니다. 셋잇단 전자음은 스윙과 비교하는 고정 3등분 기준선이며, 솔리스트의 비율과 같다는 뜻은 아닙니다.`
+                                    : feel === 'triplet'
+                                        ? '첫 음 2칸 + 둘째 음 1칸의 정확한 2:1 해석입니다.'
+                                        : '두 8분음표를 같은 길이로 재생합니다.'}
+                        </p>
+                    </section>
 
-                <section className="groove-lab-control-card" aria-label="스윙 표현 설정">
-                    <div className="groove-lab-control-head">
-                        <div>
-                            <span>표현 방식</span>
-                            <strong>{preset.fixedTripletGrid || preset.timingLocked ? '프리셋 고정' : preset.id === 'swing-ensemble' ? '라이드와 가이드의 분할을 비교합니다' : hasRatioControl ? '이 악기의 분할만 비교합니다' : '박·강세·발음으로 표현합니다'}</strong>
+                    <section className="groove-lab-practice" aria-labelledby="groove-practice-title">
+                        <div className="groove-lab-control-head">
+                            <div>
+                                <span>PRACTICE LOOP</span>
+                                <strong id="groove-practice-title">반복 연습 방식</strong>
+                            </div>
+                            <span className={`groove-lab-phase ${practicePhase === 'mute' ? 'is-mute' : ''}`}>
+                                {isPlaying ? `${practiceBar}마디 · ${practicePhase === 'mute' ? '내 차례' : '듣기'}` : '대기'}
+                            </span>
                         </div>
-                        <label>
-                            음량 {volume}%
-                            <input
-                                type="range"
-                                min="0"
-                                max="100"
-                                value={volume}
-                                onChange={(event) => setVolume(Number(event.target.value))}
-                                aria-label="음량"
-                            />
-                        </label>
-                    </div>
-                    <div className="groove-lab-feels" role="group" aria-label="스윙 표현">
-                        {(hasRatioControl ? feelOptions : [effectiveFeel]).map((option) => (
-                            <button
-                                key={option}
-                                type="button"
-                                className={effectiveFeel === option ? 'active' : ''}
-                                onClick={() => setFeel(option)}
-                                disabled={!hasRatioControl || preset.fixedTripletGrid || preset.timingLocked}
-                            >
-                                {getFeelLabel(option)}
-                            </button>
-                        ))}
-                    </div>
-                    <p className="groove-lab-feel-note">
-                        {preset.fixedTripletGrid
-                            ? '이 프리셋은 세 칸이 같은 정확한 셋잇단음 격자를 사용합니다.'
-                            : preset.timingLocked
-                                ? '연구된 대표 패턴의 기준 격자를 고정해 악기 사이의 맞물림을 비교합니다.'
-                            : !hasRatioControl
-                                ? '이 악기는 라이드의 롱–숏 비율을 적용하지 않습니다. 박의 위치, 강세와 발음 길이로 역할을 표현합니다.'
-                            : feel === 'adaptive'
-                            ? `드러머 라이드 측정 경향을 교육용으로 보간해 ${bpm} BPM에서 ${swingRatio.toFixed(2)}:1로 재생합니다. 이 간격은 라이드와 설명 가이드의 OFF에만 적용하고 베이스의 네 박은 균등하게 유지합니다. 셋잇단 전자음은 스윙과 비교하는 고정 3등분 기준선이며, 솔리스트의 비율과 같다는 뜻은 아닙니다.`
-                                : feel === 'triplet'
-                                    ? '첫 음 2칸 + 둘째 음 1칸의 정확한 2:1 해석입니다.'
-                                    : '두 8분음표를 같은 길이로 재생합니다.'}
-                    </p>
-                </section>
+                        <div className="groove-lab-practice-modes" role="group" aria-label="반복 연습 방식">
+                            {PRACTICE_MODES.map((mode) => (
+                                <button
+                                    key={mode.id}
+                                    type="button"
+                                    className={practiceMode === mode.id ? 'active' : ''}
+                                    onClick={() => setPracticeMode(mode.id)}
+                                    aria-pressed={practiceMode === mode.id}
+                                >
+                                    {mode.label}
+                                </button>
+                            ))}
+                        </div>
+                        <p>{PRACTICE_MODES.find((mode) => mode.id === practiceMode)?.description}</p>
+                    </section>
+                </div>
 
-                <section className="groove-lab-practice" aria-labelledby="groove-practice-title">
-                    <div className="groove-lab-control-head">
-                        <div>
-                            <span>PRACTICE LOOP</span>
-                            <strong id="groove-practice-title">반복 연습 방식</strong>
-                        </div>
-                        <span className={`groove-lab-phase ${practicePhase === 'mute' ? 'is-mute' : ''}`}>
-                            {isPlaying ? `${practiceBar}마디 · ${practicePhase === 'mute' ? '내 차례' : '듣기'}` : '대기'}
-                        </span>
-                    </div>
-                    <div className="groove-lab-practice-modes" role="group" aria-label="반복 연습 방식">
-                        {PRACTICE_MODES.map((mode) => (
-                            <button
-                                key={mode.id}
-                                type="button"
-                                className={practiceMode === mode.id ? 'active' : ''}
-                                onClick={() => setPracticeMode(mode.id)}
-                                aria-pressed={practiceMode === mode.id}
-                            >
-                                {mode.label}
-                            </button>
-                        ))}
-                    </div>
-                    <p>{PRACTICE_MODES.find((mode) => mode.id === practiceMode)?.description}</p>
-                </section>
+                <div className="groove-lab-panels" role="group" aria-label="그루브 랩 화면">
+                    {labPanels.map(([key, label]) => (
+                        <button key={key} type="button" data-panel={key}
+                            aria-pressed={panel === key}
+                            onClick={(event) => {
+                                setPanel(key);
+                                event.currentTarget.closest('.groove-lab-page')?.scrollTo(0, 0);
+                            }}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
 
                 <section className="groove-lab-timeline" aria-label={`${preset.name} ${loopBars}마디 패턴`}>
                     <div className="groove-lab-section-heading">
@@ -859,13 +894,12 @@ const GrooveLabPage: React.FC = () => {
                         </div>
                         <small>총 {GROOVE_PRESETS.length}개 · 리듬 × 악기</small>
                     </div>
-                    <div className="groove-lab-family-tabs" role="tablist" aria-label="리듬 계열">
+                    <div className="groove-lab-family-tabs" role="group" aria-label="리듬 계열">
                         {GROOVE_FAMILIES.map((family) => (
                             <button
                                 key={family.id}
                                 type="button"
-                                role="tab"
-                                aria-selected={family.id === preset.family}
+                                aria-pressed={family.id === preset.family}
                                 className={family.id === preset.family ? 'active' : ''}
                                 onClick={() => selectFamily(family.id)}
                             >
@@ -910,7 +944,7 @@ const GrooveLabPage: React.FC = () => {
                                 >
                                     <i className="ri-volume-up-line" aria-hidden="true" />
                                     <span>
-                                        <small>ON/OFF + BACKBEAT · {swingLayers.guide ? 'ON' : 'OFF'}</small>
+                                        <small>박·백비트 · {swingLayers.guide ? 'ON' : 'OFF'}</small>
                                         <strong>스윙 핵심 가이드</strong>
                                     </span>
                                     {swingLayers.guide && <i className="ri-check-line groove-lab-check" aria-hidden="true" />}
@@ -925,7 +959,7 @@ const GrooveLabPage: React.FC = () => {
                                 >
                                     <i className="ri-number-3" aria-hidden="true" />
                                     <span>
-                                        <small>EQUAL 3 · {swingLayers.triplet ? 'ON' : 'OFF'}</small>
+                                        <small>균등 분할 · {swingLayers.triplet ? 'ON' : 'OFF'}</small>
                                         <strong>균등 셋잇단 전자음</strong>
                                     </span>
                                     {swingLayers.triplet && <i className="ri-check-line groove-lab-check" aria-hidden="true" />}
@@ -974,11 +1008,8 @@ const GrooveLabPage: React.FC = () => {
                     </div>
                 </section>
 
-                <details className="groove-lab-evidence">
-                    <summary>
-                        <span><i className="ri-book-open-line" aria-hidden="true" /> 현재 프리셋의 조사 근거</span>
-                        <i className="ri-arrow-down-s-line" aria-hidden="true" />
-                    </summary>
+                <section className="groove-lab-evidence" aria-labelledby="groove-evidence-title">
+                    <h2 id="groove-evidence-title">{preset.name} · 조사 근거</h2>
                     <div>
                         <div className="groove-lab-model-scope-list" aria-label="현재 소리 모델 범위">
                             {modelProfiles.map(({ voice, voiceLabel, profile }) => (
@@ -991,7 +1022,7 @@ const GrooveLabPage: React.FC = () => {
                             ))}
                         </div>
                         {selectedEvidence.map((source) => (
-                            <a key={source.href} href={source.href} target="_blank" rel="noreferrer">
+                            <a key={source.href} href={source.href} target="_blank" rel="noreferrer" draggable={false}>
                                 <strong>{source.title}</strong>
                                 <p>{source.summary}</p>
                                 <span>원문 보기 <i className="ri-external-link-line" aria-hidden="true" /></span>
@@ -1001,7 +1032,7 @@ const GrooveLabPage: React.FC = () => {
                             프리셋은 연구된 공통 골격을 연습용 1~2마디로 단순화한 합성 모델입니다. 실제 악기 녹음이나 모든 연주자의 대표값이 아니며 곡·앙상블·개인 스타일에 따라 달라집니다.
                         </p>
                     </div>
-                </details>
+                </section>
             </div>
         </main>
     );
