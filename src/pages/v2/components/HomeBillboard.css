@@ -62,9 +62,20 @@
 .bill-week button:disabled{opacity:.4}
 .bill-legend{min-height:24px}
 .bill-legend strong{font-size:17px}
-.bill-legend button{font-weight:750;color:var(--bill-accent);min-height:25px}
 .bill-legend small{display:flex;gap:10px;color:var(--bill-sub);font-size:12px}
-.bill-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2.9fr) repeat(7,minmax(0,1fr));grid-template-rows:34px;grid-auto-rows:minmax(0,1fr);gap:2px}
+.bill-grid{
+  --day-height:34px;
+  flex:1;min-height:0;display:grid;gap:2px;
+  grid-template-columns:minmax(0,2.9fr) repeat(7,minmax(0,1fr));
+  grid-template-rows:var(--day-height);grid-auto-rows:minmax(36px,1fr);
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+  scroll-padding-top:calc(var(--day-height) + 2px);scrollbar-width:thin;
+}
+.bill-grid:focus-visible{outline:2px solid var(--bill-accent);outline-offset:-2px}
+.bill-grid-header{
+  grid-column:1/-1;display:grid;grid-template-columns:inherit;column-gap:inherit;
+  position:sticky;top:0;z-index:1;background:var(--board-bg,var(--bill-bg));
+}
 .bill-grid strong{align-self:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.05;font-size:clamp(11px,3vw,13px)}
 .bill-grid button{font-size:13px;min-height:0;line-height:1.1;border-bottom:1px solid var(--bill-rule);font-weight:750}
 .bill-grid .bill-day{color:var(--bill-sub);border:none;font-size:12px}
@@ -181,7 +192,7 @@
   }
   .bill-regions {background:var(--bill-panel);padding:4px;border:0;border-radius:13px}
   .bill-regions button[aria-pressed=true] {background:var(--bill-accent);color:var(--bill-on)}
-  .bill-grid {grid-template-rows:42px;grid-template-columns:minmax(0,2.6fr) repeat(7,minmax(0,1fr))}
+  .bill-grid {--day-height:42px;grid-auto-rows:minmax(44px,1fr);grid-template-columns:minmax(0,2.6fr) repeat(7,minmax(0,1fr))}
   .bill-grid strong {white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.15}
   .bill-grid button {font-size:15px}
   .bill-grid .guide {font-size:18px}
@@ -204,7 +215,7 @@
 }
 .bill-grid .closed .bill-mark{background:color-mix(in srgb,var(--bill-off) 13%,transparent);border-radius:5px;padding:3px}
 @media(min-width:900px) and (min-height:550px){
-  .bill-board{padding:12px 16px;background:color-mix(in srgb,var(--bill-panel) 40%,var(--bill-bg));border-radius:20px}
+  .bill-board{--board-bg:color-mix(in srgb,var(--bill-panel) 40%,var(--bill-bg));padding:12px 16px;background:var(--board-bg);border-radius:20px}
   .bill-grid strong{font-weight:650}
   .bill-ad-header strong:before{
     content:'';display:inline-block;width:.65em;height:.65em;border-radius:50%;margin-right:8px;

@@ -165,26 +165,13 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         return week >= firstWeek && week <= lastWeek && socialWeek(today, week).includes(requestedDate) ? week : 0;
     }, [today, requestedDate]);
     const [selection, setSelection] = useState<Selection | null>(null);
-    const [page, setPage] = useState(0);
-    const [limit, setLimit] = useState(8);
     const table = useRef<HTMLDivElement>(null);
     const dates = useMemo(() => socialWeek(today, offset), [today, offset]);
     const selected = dates.includes(requestedDate) ? requestedDate : today;
     const rows = useMemo(() => weeklyRows(events, dates, region), [events, dates, region]);
     useLayoutEffect(() => {
-        const node = table.current;
-        if (!node || typeof ResizeObserver !== 'function') return;
-        const observer = new ResizeObserver(([entry]) => {
-            const { height, width } = entry.contentRect;
-            const header = parseFloat(getComputedStyle(node).gridTemplateRows) || 34;
-            const row = width >= 420 ? 38 : 26;
-            setLimit(Math.max(2, Math.min(12, Math.floor((height - header) / row))));
-        });
-        observer.observe(node);
-        return () => observer.disconnect();
-    }, []);
-    const pages = Math.max(1, Math.ceil(rows.length / limit));
-    const current = Math.min(page, pages - 1);
+        if (table.current) table.current.scrollTop = 0;
+    }, [region, offset]);
     const day = dates.indexOf(selected);
     const showDay = params.get('social') === 'day' && requestedDate === selected &&
         (requestedRegion === region || requestedRegion === regionCodes[region]);
@@ -199,7 +186,6 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
                 replace, state: location.state, preventScrollReset: true,
             });
         }
-        if (region !== area || date !== selected) setPage(0);
     };
     const changeWeek = (to: number) => updateBoard(region, socialWeek(today, to)[day]);
 
@@ -227,7 +213,7 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
             <button aria-label="이전 주" disabled={offset <= firstWeek} onClick={() => changeWeek(offset - 1)}><i className="ri-arrow-left-s-line" /></button>
             <strong>{selected.slice(5).replace('-', '.')} {weekdays[day]}요일</strong>
             <button aria-label="다음 주" disabled={offset >= lastWeek} onClick={() => changeWeek(offset + 1)}><i className="ri-arrow-right-s-line" /></button>
-            <button onClick={() => { updateBoard(region, today); setPage(0);
+            <button onClick={() => { updateBoard(region, today); if (table.current) table.current.scrollTop = 0;
                 const order = new Map(todayOrder.map((id, index) => [id, index]));
                 const items = events.filter(e => isEventShownOnCalendarDate(e, today))
                     .sort((a, b) => (order.get(String(a.id)) ?? Infinity) - (order.get(String(b.id)) ?? Infinity));
@@ -238,18 +224,19 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
             <Link draggable={false} to={'/calendar?view=calendar&scrollToToday=true&dance=' + scope}><i className="ri-calendar-line" /> 캘린더</Link>
         </div>
         <div className="bill-line bill-legend">
-            {pages > 1 ? <button aria-label="다음 장소 보기" onClick={() => setPage((current + 1) % pages)}>장소 {current + 1}/{pages} ›</button>
-                : <strong>주간 소셜·행사</strong>}
+            <strong>주간 소셜·행사</strong>
             <small><b className="notice">● 공지</b><b className="guide">? 미확인</b><b className="closed">쉼</b>빈칸 미등록</small>
         </div>
-        <div ref={table} className="bill-grid">
-            <strong>장소</strong>
-            {dates.map((date, i) => <button key={date} type="button" className="bill-day" aria-pressed={date === selected}
-                onClick={() => updateBoard(region, date, true)}>
-                {weekdays[i]}<b>{date.slice(8)}</b></button>)}
+        <div ref={table} className="bill-grid" role="region" aria-label="주간 소셜·행사" tabIndex={0}>
+            <div className="bill-grid-header">
+                <strong>장소</strong>
+                {dates.map((date, i) => <button key={date} type="button" className="bill-day" aria-pressed={date === selected}
+                    onClick={() => updateBoard(region, date, true)}>
+                    {weekdays[i]}<b>{date.slice(8)}</b></button>)}
+            </div>
             {!rows.length && <div className="bill-empty">이 주에 등록된 {region} 소셜·행사가 없어요.<br />휴무 여부는 확인되지 않았어요.
                 {region !== '전국' && <button onClick={() => updateBoard('전국', selected)}>전국 보기</button>}</div>}
-            {rows.slice(current * limit, (current + 1) * limit).map(([venue, cells]) => {
+            {rows.map(([venue, cells]) => {
                 const titles = [...new Set(cells.flat().filter(e => !isCalendarSocialLikeEvent(e)).map(e => e.title))].join(' · ');
                 return <React.Fragment key={venue}>
                     <strong title={titles ? venue + ' · ' + titles : venue} className={titles ? 'bill-venue-event' : undefined}>

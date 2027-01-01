@@ -81,6 +81,27 @@ describe('weekly social board', () => {
         expect(open.mock.calls).toEqual([[festival], [festival]]);
     });
 
+    it('renders every venue in one scroll region and resets it only on week or region changes', () => {
+        const date = socialWeek(getCalendarTodayDateKey(), 0)[2];
+        const records = Array.from({ length: 18 }, (_, i) =>
+            ({ ...venue, id: i + 1, venue_name: '댄스홀 ' + (i + 1), date })) as Event[];
+        const open = vi.fn();
+        const { getByRole, getByLabelText } = render(<MemoryRouter>
+            <WeeklySocialBoard events={records} scope="swing" onEventClick={open} />
+        </MemoryRouter>);
+        const grid = getByRole('region', { name: '주간 소셜·행사' });
+        expect(grid.querySelectorAll('strong[title]')).toHaveLength(18);
+        grid.scrollTop = 120;
+        fireEvent.click(getByLabelText(/댄스홀 18 수요일/));
+        expect(open).toHaveBeenCalledWith(records[17]);
+        expect(grid.scrollTop).toBe(120);
+        fireEvent.click(getByRole('button', { name: '전국' }));
+        expect(grid.scrollTop).toBe(0);
+        grid.scrollTop = 80;
+        fireEvent.click(getByLabelText('다음 주'));
+        expect(grid.scrollTop).toBe(0);
+    });
+
     it('only marks confirmed closures as 쉼, keeping empty dates and regular days distinct', () => {
         const dates = socialWeek(getCalendarTodayDateKey(), 0);
         const records = [
