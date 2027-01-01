@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import VenueSelectModal from '../../../v2/components/VenueSelectModal';
 import { cafe24 as prodClient } from '../../../../lib/cafe24Client';
 import { ensureRecruitmentTags, type DanceActivity, type RecruitmentKind } from '../../../../utils/danceTaxonomy';
-import { detectEventType, getIngestorRecruitmentKind, mapIngestorEvent, titleLooksDuplicate, toMapSafeVenueName, type MappedIngestorEvent, type VenueRecord } from '../utils/ingestorMapping';
+import { detectEventType, getIngestorRecruitmentKind, mapIngestorEvent, reviewedEventDates, titleLooksDuplicate, toMapSafeVenueName, type MappedIngestorEvent, type VenueRecord } from '../utils/ingestorMapping';
 import './EventEditModal.css';
 
 interface EventEditModalProps {
@@ -198,11 +198,10 @@ const EventEditModal: React.FC<EventEditModalProps> = ({ isOpen, onClose, event,
             };
             const duplicate = await findRegisteredDuplicate(formattedTitle, mapped);
 
+            const dates = reviewedEventDates(event.structured_data, formData.date, mapped);
             const insertPayload = {
                     title: formattedTitle,
-                    date: formData.date,
-                    start_date: formData.date,
-                    end_date: formData.date,
+                    ...dates,
                     time: mapped.time,
                     location: mapped.location,
                     address: mapped.address,
@@ -230,7 +229,8 @@ const EventEditModal: React.FC<EventEditModalProps> = ({ isOpen, onClose, event,
             const scrapedStructuredData = {
                 ...event.structured_data,
                 title: formData.title,
-                date: formData.date,
+                ...dates,
+                event_dates: dates.event_dates || [],
                 event_type: selectedEventType,
                 category: mapped.category,
                 location: formData.location,

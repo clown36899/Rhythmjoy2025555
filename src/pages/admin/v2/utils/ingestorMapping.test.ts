@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapIngestorEvent } from './ingestorMapping';
+import { mapIngestorEvent, reviewedEventDates } from './ingestorMapping';
 import { matchVenueRecord, normalizeVenueStructuredData } from '../../../../utils/venueNormalization';
 
 describe('mapIngestorEvent graduation metadata', () => {
@@ -97,4 +97,17 @@ describe('shared automatic venue matching', () => {
     expect(matchVenueRecord({ address: venues[0].address }, venues, { strict: true })?.id).toBe('savoy');
     expect(matchVenueRecord({ venue_name: '다른홀' }, venues, { strict: true })).toBeNull();
   });
+});
+
+it('keeps reviewed event dates but does not stretch classes or edited dates across the old range', () => {
+  const source = { date:'2027-01-08', start_date:'2027-01-08', end_date:'2027-01-09' };
+  const event = { category:'event', activity_type:'event' } as const;
+  expect(reviewedEventDates(source,source.date,event)).toEqual(source);
+  const selected = ['2027-01-08','2027-01-10'];
+  expect(reviewedEventDates({...source,event_dates:selected},source.date,event)).toEqual({
+    ...source,end_date:'2027-01-10',event_dates:selected,
+  });
+  expect(reviewedEventDates(source,source.date,{category:'class',activity_type:'class'}).end_date).toBe(source.date);
+  expect(reviewedEventDates(source,'2027-01-07',event).end_date).toBe('2027-01-07');
+  expect(reviewedEventDates({...source,end_date:'2027-02-31'},source.date,event).end_date).toBe(source.date);
 });

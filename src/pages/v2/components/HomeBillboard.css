@@ -64,7 +64,7 @@
 .bill-legend strong{font-size:17px}
 .bill-legend button{font-weight:750;color:var(--bill-accent);min-height:25px}
 .bill-legend small{display:flex;gap:10px;color:var(--bill-sub);font-size:12px}
-.bill-grid{flex:1;min-height:0;display:grid;grid-template-columns:2.9fr repeat(7,minmax(0,1fr));grid-template-rows:34px;grid-auto-rows:minmax(0,1fr);gap:2px}
+.bill-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2.9fr) repeat(7,minmax(0,1fr));grid-template-rows:34px;grid-auto-rows:minmax(0,1fr);gap:2px}
 .bill-grid strong{align-self:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.05;font-size:clamp(11px,3vw,13px)}
 .bill-grid button{font-size:13px;min-height:0;line-height:1.1;border-bottom:1px solid var(--bill-rule);font-weight:750}
 .bill-grid .bill-day{color:var(--bill-sub);border:none;font-size:12px}
@@ -215,3 +215,19 @@
   .bill-grid .notice:has(.bill-dj) img{max-width:40%}
   .bill-grid .bill-dj{display:block;font-size:13px;max-width:4em;line-height:1.15;overflow-wrap:anywhere}
 }
+:is(.bill-home,.bill-dialog) .bill-event{color:#80e2ca}
+:root[data-theme="light"] :is(.bill-home,.bill-dialog) .bill-event{color:#086453}
+.bill-grid button.bill-event{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 48%,transparent);font-size:11px;line-height:1.05}
+.bill-grid .bill-event img{display:none}
+@media(min-width:1180px) and (min-height:600px){
+  .bill-grid button.bill-event{font-size:12px}
+  .bill-grid .bill-event img:not([hidden]){display:block;max-width:40%;height:82%;object-fit:contain;border-radius:4px;pointer-events:none}
+}
+@media(max-width:380px){
+  .bill-legend strong{font-size:13px}
+  .bill-legend small{font-size:10px;gap:4px}
+}
+.bill-grid strong.bill-venue-event,.bill-grid .bill-venue-event small{
+  display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+}
+.bill-grid .bill-venue-event small{font-size:clamp(10px,.92vw,13px);font-weight:600;line-height:1.2}

@@ -8,6 +8,7 @@ import {
   detectIngestorActivity,
   getIngestorActivityLabel,
   mapIngestorEvent,
+  reviewedEventDates,
   titleLooksDuplicate,
   toMapSafeVenueName,
   type MappedIngestorEvent,
@@ -24,6 +25,9 @@ interface ScrapedEvent {
   extracted_text: string;
   structured_data: {
     date: string;
+    start_date?: string | null;
+    end_date?: string | null;
+    event_dates?: string[] | null;
     day?: string;
     title: string;
     status: string;
@@ -1042,9 +1046,7 @@ const EventIngestorV2: React.FC = () => {
 
     const insertPayload = {
         title: formattedTitle,
-        date: sd.date,
-        start_date: sd.date,
-        end_date: sd.date,
+        ...reviewedEventDates(sd, sd.date, mapped),
         time: mapped.time,
         location: mapped.location,
         address: mapped.address,

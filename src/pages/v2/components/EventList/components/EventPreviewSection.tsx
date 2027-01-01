@@ -199,7 +199,7 @@ const HomeNewEventsDesktopSplit: React.FC<HomeNewEventsDesktopSplitProps> = ({
             </select>
             <BillboardThemeSwitch />
         </div>;
-        return <section className="bill-home" aria-label="주간 소셜과 홍보">
+        return <section className="bill-home" aria-label="주간 소셜·행사와 홍보">
             {headerScopeTarget ? createPortal(scopeControl, headerScopeTarget) : scopeControl}
             <NewEventsBanner orbit key={danceScope + ':' + displayEventKey} events={displayEvents}
                 danceScope={danceScope} onEventClick={onEventClick}

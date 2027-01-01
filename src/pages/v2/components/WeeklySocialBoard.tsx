@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { copyToClipboard } from '../../../utils/contactLink';
 import { getCalendarTodayDateKey, isEventShownOnCalendarDate } from '../../../utils/calendarEventVisibility';
-import { getCalendarSocialDisplayText, getCalendarSocialSourceInfo, isCalendarSocialLikeEvent } from '../../calendar/utils/calendarEventKind';
+import { isCalendarClassLikeCategory, getCalendarSocialDisplayText, getCalendarSocialSourceInfo, isCalendarSocialLikeEvent } from '../../calendar/utils/calendarEventKind';
 import { getLightweightEventImage } from '../../../utils/getEventThumbnail';
 import { toMapSafeVenueName } from '../../../utils/venueNormalization.mjs';
 import type { Event } from '../utils/eventListUtils';
@@ -50,20 +50,26 @@ export function socialWeek(today: string, offset: number) {
 
 export function weeklyRows(events: Event[], dates: string[], region: string) {
     const venues = new Map<string, Event[][]>();
+    const eventVenues = new Set<string>();
     for (const e of events) {
-        if (!isCalendarSocialLikeEvent(e) || e.scope === 'overseas') continue;
+        if (e.scope === 'overseas') continue;
+        const social = isCalendarSocialLikeEvent(e);
+        if (!social && (isCalendarClassLikeCategory(e.category)
+            || (e.activity_type || e.category) !== 'event')) continue;
         const days = dates.map(date => isEventShownOnCalendarDate(e, date));
         if (!days.some(Boolean) || (region !== '전국' && socialArea(e) !== region)) continue;
         const raw = place(e).replace(/^(신촌|사당)\s+(?=경성홀|사보이)/, '');
         const name = toMapSafeVenueName(raw) || raw;
+        if (!social) eventVenues.add(name);
         const cells = venues.get(name) ?? dates.map((): Event[] => []);
         days.forEach((show, i) => { if (show) cells[i].push(e); });
         venues.set(name, cells);
     }
-    return Array.from(venues.entries());
+    return Array.from(venues.entries()).sort(([a], [b]) => Number(eventVenues.has(b)) - Number(eventVenues.has(a)));
 }
 
 function stateOf(e: Event) {
+    if (!isCalendarSocialLikeEvent(e)) return { tone: 'bill-event', text: '행사 · ' + e.title, symbol: '행사' };
     const label = getCalendarSocialDisplayText(e);
     if (label === '휴무') return { tone: 'closed', text: '쉼', symbol: '쉼' };
     if (label === '정규 요일') return { tone: 'guide', text: '정규 요일 · 운영 미확인', symbol: '?' };
@@ -92,13 +98,13 @@ function SocialDetails({ selection, close, open }: {
         }
         try {
             if (!navigator.clipboard?.writeText) {
-                window.prompt('소셜 일정 링크를 복사해 주세요.', url);
+                window.prompt('일정 링크를 복사해 주세요.', url);
                 return;
             }
             await copyToClipboard(url);
             setCopied(true);
         } catch {
-            window.prompt('소셜 일정 링크를 복사해 주세요.', url);
+            window.prompt('일정 링크를 복사해 주세요.', url);
         }
     };
     useLayoutEffect(() => {
@@ -122,6 +128,7 @@ function SocialDetails({ selection, close, open }: {
                     <summary>
                         <span>{place(e)}</span>
                         {status && <strong className={status.tone}>{status.text}</strong>}
+                        {!status && (e.activity_type || e.category) === 'event' && <strong className="bill-event">행사</strong>}
                         <i className="ri-arrow-down-s-line" aria-hidden="true" />
                         <small>{e.title}</small>
                     </summary>
@@ -202,7 +209,7 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         link.search = new URLSearchParams({ dance: scope, date: selected, region: regionCodes[region], social: 'day' }).toString();
         details = {
             date: selected,
-            title: weekdays[day] + '요일 소셜 · ' + region,
+            title: weekdays[day] + '요일 소셜·행사 · ' + region,
             items: rows.flatMap(([, cells]) => cells[day]),
             shareUrl: link.href,
         };
@@ -212,7 +219,7 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         setSelection(null);
     };
     return <div className="bill-board">
-        <nav className="bill-regions" aria-label="소셜 지역">
+        <nav className="bill-regions" aria-label="소셜·행사 지역">
             {regions.map(r => <button key={r} type="button" aria-pressed={region === r}
                 onClick={() => updateBoard(r, selected)}>{r}</button>)}
         </nav>
@@ -232,7 +239,7 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
         </div>
         <div className="bill-line bill-legend">
             {pages > 1 ? <button aria-label="다음 장소 보기" onClick={() => setPage((current + 1) % pages)}>장소 {current + 1}/{pages} ›</button>
-                : <strong>주간 소셜</strong>}
+                : <strong>주간 소셜·행사</strong>}
             <small><b className="notice">● 공지</b><b className="guide">? 미확인</b><b className="closed">쉼</b>빈칸 미등록</small>
         </div>
         <div ref={table} className="bill-grid">
@@ -240,31 +247,37 @@ export function WeeklySocialBoard({ events, scope, onEventClick, hasFavorites, t
             {dates.map((date, i) => <button key={date} type="button" className="bill-day" aria-pressed={date === selected}
                 onClick={() => updateBoard(region, date, true)}>
                 {weekdays[i]}<b>{date.slice(8)}</b></button>)}
-            {!rows.length && <div className="bill-empty">이 주에 등록된 {region} 소셜이 없어요.<br />휴무 여부는 확인되지 않았어요.
+            {!rows.length && <div className="bill-empty">이 주에 등록된 {region} 소셜·행사가 없어요.<br />휴무 여부는 확인되지 않았어요.
                 {region !== '전국' && <button onClick={() => updateBoard('전국', selected)}>전국 보기</button>}</div>}
-            {rows.slice(current * limit, (current + 1) * limit).map(([venue, cells]) => <React.Fragment key={venue}>
-                <strong title={venue}>{venue}</strong>
-                {cells.map((items, i) => {
-                    const state = items.length === 1 ? stateOf(items[0]) : null;
-                    const text = state?.text || (items.length ? items.length + '건' : '미등록');
-                    const thumbnail = state?.tone === 'notice' ? getLightweightEventImage(items[0]) : undefined;
-                    const dj = state?.text.startsWith('DJ ') ? state.text.slice(3) : '';
-                    return <button type="button" disabled={!items.length} key={dates[i]}
-                        className={(state?.tone ?? '') + (selected === dates[i] ? ' selected' : '')}
-                        aria-label={venue + ' ' + weekdays[i] + '요일 ' + text}
-                        title={items.length ? text : undefined}
-                        onClick={() => {
-                            updateBoard(region, dates[i]);
-                            if (items.length === 1) onEventClick(items[0]);
-                            else setSelection({ date: dates[i], title: venue, items });
-                        }}>
-                        {thumbnail && <img key={thumbnail} alt="" draggable={false} decoding="async" src={thumbnail}
-                            onError={event => { event.currentTarget.hidden = true; }} />}
-                        <span className="bill-mark">{state?.symbol ?? (items.length ? items.length + '건' : '')}</span>
-                        {dj && dj.length <= 4 && <span className="bill-dj">{dj}</span>}
-                    </button>;
-                })}
-            </React.Fragment>)}
+            {rows.slice(current * limit, (current + 1) * limit).map(([venue, cells]) => {
+                const titles = [...new Set(cells.flat().filter(e => !isCalendarSocialLikeEvent(e)).map(e => e.title))].join(' · ');
+                return <React.Fragment key={venue}>
+                    <strong title={titles ? venue + ' · ' + titles : venue} className={titles ? 'bill-venue-event' : undefined}>
+                        {venue}{titles && <small className="bill-event">{titles}</small>}
+                    </strong>
+                    {cells.map((items, i) => {
+                        const state = items.length === 1 ? stateOf(items[0]) : null;
+                        const hasEvent = !state && items.some(item => !isCalendarSocialLikeEvent(item));
+                        const text = state?.text || (items.length ? items.length + '건 · ' + items.map(item => stateOf(item).text).join(', ') : '미등록');
+                        const thumbnail = (state?.tone === 'notice' || state?.tone === 'bill-event') ? getLightweightEventImage(items[0]) : undefined;
+                        const dj = state?.text.startsWith('DJ ') ? state.text.slice(3) : '';
+                        return <button type="button" disabled={!items.length} key={dates[i]}
+                            className={(state?.tone ?? (hasEvent ? 'bill-event' : '')) + (selected === dates[i] ? ' selected' : '')}
+                            aria-label={venue + ' ' + weekdays[i] + '요일 ' + text}
+                            title={items.length ? text : undefined}
+                            onClick={() => {
+                                updateBoard(region, dates[i]);
+                                if (items.length === 1) onEventClick(items[0]);
+                                else setSelection({ date: dates[i], title: venue, items });
+                            }}>
+                            {thumbnail && <img key={thumbnail} alt="" draggable={false} decoding="async" src={thumbnail}
+                                onError={event => { event.currentTarget.hidden = true; }} />}
+                            <span className="bill-mark">{hasEvent && <>행사<br /></>}{state?.symbol ?? (items.length ? items.length + '건' : '')}</span>
+                            {dj && dj.length <= 4 && <span className="bill-dj">{dj}</span>}
+                        </button>;
+                    })}
+                </React.Fragment>;
+            })}
         </div>
         {details && <SocialDetails selection={details} close={close} open={onEventClick} />}
     </div>;

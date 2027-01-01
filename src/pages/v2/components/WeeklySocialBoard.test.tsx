@@ -60,6 +60,27 @@ describe('weekly social board', () => {
         expect(weeklyRows(records, dates, '전국')[0][1][0]).toHaveLength(3);
     });
 
+    it('opens the same event on both days next week and keeps a concurrent social in the venue list', () => {
+        const dates = socialWeek(getCalendarTodayDateKey(), 1);
+        const festival = { ...venue, id: 'festival', venue_name: '빅애플', category: 'event', title: '댄스 대회',
+            image_micro: '/dance.webp', start_date: dates[4], end_date: dates[5], event_dates: dates.slice(4, 6) } as Event;
+        const social = { ...venue, venue_name: festival.venue_name, id: 6, date: dates[5] } as Event;
+        expect(weeklyRows([{ ...social, venue_name: '해피홀' }, festival, social], dates, '서울')[0][1][5]).toEqual([festival, social]);
+        const open = vi.fn();
+        const { getByLabelText, getByText } = render(<MemoryRouter>
+            <WeeklySocialBoard events={[festival]} scope="swing" onEventClick={open} />
+        </MemoryRouter>);
+        fireEvent.click(getByLabelText('다음 주'));
+        expect(getByText('댄스 대회')).toBeVisible();
+        for (const day of ['금', '토']) {
+            const cell = getByLabelText('빅애플 ' + day + '요일 행사 · 댄스 대회');
+            expect(cell).toHaveTextContent('행사');
+            expect(cell.querySelector('img')).toHaveAttribute('draggable', 'false');
+            fireEvent.click(cell);
+        }
+        expect(open.mock.calls).toEqual([[festival], [festival]]);
+    });
+
     it('only marks confirmed closures as 쉼, keeping empty dates and regular days distinct', () => {
         const dates = socialWeek(getCalendarTodayDateKey(), 0);
         const records = [

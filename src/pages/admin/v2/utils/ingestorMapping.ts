@@ -310,6 +310,25 @@ function buildSiteGenre(event: ScrapedLike, category: MappedIngestorEvent['categ
   return '기타';
 }
 
+// An edited start or a class opening cannot inherit an unrelated range.
+export function reviewedEventDates(
+  source: { date: string; start_date?: string | null; end_date?: string | null; event_dates?: string[] | null },
+  date: string, mapped: Pick<MappedIngestorEvent, 'category' | 'activity_type'>,
+): { date: string; start_date: string; end_date: string; event_dates?: string[] } {
+  const single = { date, start_date: date, end_date: date };
+  if (mapped.category !== 'event' || mapped.activity_type !== 'event'
+    || source.date !== date || (source.start_date && source.start_date !== date)) return single;
+  const valid = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(Date.parse(key))
+    && new Date(key).toISOString().startsWith(key);
+  if (Array.isArray(source.event_dates) && source.event_dates.length) {
+    const dates = [...new Set(source.event_dates)].sort();
+    if (!dates.every(valid) || dates[0] !== date) return single;
+    return { ...single, end_date: dates[dates.length - 1], event_dates: dates };
+  }
+  const end = source.end_date;
+  return end && end > date && valid(end) ? { ...single, end_date: end } : single;
+}
+
 export function mapIngestorEvent(event: ScrapedLike, venues: VenueRecord[]): MappedIngestorEvent {
   const graduation = getGraduationEventMetadata(event);
   const taxonomy = inferDanceTaxonomy(event);
